@@ -69,8 +69,7 @@ WhatsNew? whatsNewFor(
   required int build,
   required int seen,
 }) {
-  final keys = notes.keys.where((k) => k > seen && k <= build).toList()
-    ..sort();
+  final keys = notes.keys.where((k) => k > seen && k <= build).toList()..sort();
   return keys.isEmpty ? null : notes[keys.last];
 }
 
@@ -90,62 +89,77 @@ Future<void> showWhatsNewSheet(BuildContext context, WhatsNew entry) {
         ),
         child: SafeArea(
           top: false,
-          child: SingleChildScrollView(
+          // The notes scroll; the button stays pinned below them, so a long
+          // list (the 1.0.9 → 1.1.4 one) never hides the way to close it.
+          child: Column(
             key: const Key('whats-new-sheet'),
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: AppColors.border,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      Center(
+                          child:
+                              Image.asset('assets/sunaa-mark.png', width: 56)),
+                      const SizedBox(height: 12),
+                      Text(
+                        entry.title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'ما الجديد في الإصدار ${entry.version}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 12, color: AppColors.text3),
+                      ),
+                      if (entry.intro != null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          entry.intro!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            height: 1.7,
+                            color: AppColors.text2,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      for (final item in entry.items) _ItemRow(item: item),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 18),
-                Center(child: Image.asset('assets/sunaa-mark.png', width: 56)),
-                const SizedBox(height: 12),
-                Text(
-                  entry.title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'ما الجديد في الإصدار ${entry.version}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12, color: AppColors.text3),
-                ),
-                if (entry.intro != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    entry.intro!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 1.7,
-                      color: AppColors.text2,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                for (final item in entry.items) _ItemRow(item: item),
-                const SizedBox(height: 12),
-                FilledButton(
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                child: FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(),
                   child: const Text('حسناً'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

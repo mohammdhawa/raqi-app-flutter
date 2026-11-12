@@ -97,6 +97,40 @@ void main() {
     expect(kWhatsNew[build]!.items, isNotEmpty);
   });
 
+  testWidgets('a long list keeps the close button on screen', (tester) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appBuildNumberProvider.overrideWithValue(11)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: WhatsNewLauncher(
+              notes: {
+                11: WhatsNew(
+                  version: '1',
+                  title: 'كثير',
+                  items: [
+                    for (var i = 0; i < 20; i++) WhatsNewItem('بند $i', 'شرح ' * 30),
+                  ],
+                ),
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Tappable without scrolling first.
+    await tester.tap(find.text('حسناً'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('whats-new-sheet')), findsNothing);
+  });
+
   test('picks the newest unseen entry up to the installed build', () {
     const a = WhatsNew(version: 'a', title: 'a', items: []);
     const b = WhatsNew(version: 'b', title: 'b', items: []);
