@@ -255,7 +255,7 @@ class _GeneratedDocumentFormScreenState
         isScrollControlled: true,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
         ),
         builder: (sheetContext) {
           return FractionallySizedBox(
@@ -712,7 +712,7 @@ class _GeneratedDocumentFormScreenState
                                 height: 24,
                                 decoration: BoxDecoration(
                                   color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(6),
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                                 alignment: Alignment.center,
                                 child: Text(
@@ -846,7 +846,7 @@ class _GeneratedDocumentFormScreenState
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -885,7 +885,7 @@ class _GeneratedDocumentFormScreenState
                     height: 36,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Icon(
                       Icons.chevron_right,
@@ -1360,7 +1360,7 @@ class _TableFieldState extends State<_TableField> {
         border: Border.all(color: AppColors.border),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x0A1B2A41), blurRadius: 6, offset: Offset(0, 2)),
+              color: Color(0x0A0E1613), blurRadius: 6, offset: Offset(0, 2)),
         ],
       ),
       child: Padding(
@@ -1375,7 +1375,7 @@ class _TableFieldState extends State<_TableField> {
                 height: 32,
                 decoration: BoxDecoration(
                   color: AppColors.rejected.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Icon(Icons.delete_outline,
                     size: 16, color: AppColors.rejected),
@@ -1390,7 +1390,7 @@ class _TableFieldState extends State<_TableField> {
                 height: 32,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Icon(Icons.edit_outlined,
                     size: 16, color: AppColors.text2),
@@ -1434,7 +1434,7 @@ class _TableFieldState extends State<_TableField> {
               height: 28,
               decoration: BoxDecoration(
                 color: AppColors.primary,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
               ),
               alignment: Alignment.center,
               child: Text(
@@ -1465,7 +1465,7 @@ class _TableFieldState extends State<_TableField> {
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x0D1B2A41), blurRadius: 8, offset: Offset(0, 2)),
+              color: Color(0x0D0E1613), blurRadius: 8, offset: Offset(0, 2)),
         ],
       ),
       child: Padding(
@@ -1487,7 +1487,7 @@ class _TableFieldState extends State<_TableField> {
                       color: isNew
                           ? AppColors.rejected.withValues(alpha: 0.1)
                           : AppColors.surface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Icon(
                       isNew ? Icons.delete_outline : Icons.close,
@@ -1512,7 +1512,7 @@ class _TableFieldState extends State<_TableField> {
                   height: 28,
                   decoration: BoxDecoration(
                     color: AppColors.primary,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   alignment: Alignment.center,
                   child: Text(
@@ -1632,7 +1632,7 @@ class _TableFieldState extends State<_TableField> {
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   textStyle: const TextStyle(
                       fontSize: 12, fontWeight: FontWeight.w600),
@@ -1813,11 +1813,11 @@ class _ModeCard extends StatelessWidget {
                 color: isSelected
                     ? Colors.white.withValues(alpha: 0.16)
                     : AppColors.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Icon(icon,
                   size: 20,
-                  color: isSelected ? AppColors.accent : AppColors.primary),
+                  color: isSelected ? AppColors.accentOnDark : AppColors.primary),
             ),
             const SizedBox(height: 10),
             Text(title,

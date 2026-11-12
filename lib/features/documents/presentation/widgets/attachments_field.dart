@@ -135,7 +135,7 @@ class AttachmentsField extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: AppColors.primary, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4),
           ),
           foregroundColor: AppColors.primary,
           textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
@@ -173,7 +173,7 @@ class _AttachmentRow extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
             ),
             alignment: Alignment.center,
             child: Text(
@@ -216,7 +216,7 @@ class _AttachmentRow extends StatelessWidget {
               height: 30,
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Icon(Icons.close, size: 16, color: AppColors.text3),
             ),

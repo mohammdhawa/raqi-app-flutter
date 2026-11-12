@@ -3,95 +3,112 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Centralised theme. Cairo is applied via [GoogleFonts.cairoTextTheme]
-/// which downloads and caches the font at runtime — no font files needed
-/// in `assets/`.
+/// Centralised theme for the Sunaa identity. IBM Plex Sans Arabic is the
+/// text face and IBM Plex Mono the label face (codes, counters, metadata);
+/// both come from google_fonts, which downloads and caches them at runtime —
+/// no font files needed in `assets/`.
 class AppTheme {
   AppTheme._();
 
   // ── Typography helpers ─────────────────────────────────────────────
   // Each returns a standalone TextStyle so screens can use them directly:
   //   style: AppTheme.heading2()
-  // All use Cairo via google_fonts.
+  // All use IBM Plex Sans Arabic via google_fonts. Plex tops out at 700, and
+  // Sunaa headings sit at 600–700.
 
-  static TextStyle display({Color? color}) => GoogleFonts.cairo(
+  /// Mono label — document codes, counters, phase/metadata lines.
+  static TextStyle mono({
+    double size = 12,
+    Color? color,
+    FontWeight weight = FontWeight.w400,
+    double letterSpacing = 0.5,
+  }) =>
+      GoogleFonts.ibmPlexMono(
+        fontSize: size,
+        fontWeight: weight,
+        letterSpacing: letterSpacing,
+        height: 1.4,
+        color: color ?? AppColors.text2,
+      );
+
+  static TextStyle display({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 22,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading1({Color? color}) => GoogleFonts.cairo(
+  static TextStyle heading1({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading2({Color? color}) => GoogleFonts.cairo(
+  static TextStyle heading2({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 18,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading3({Color? color}) => GoogleFonts.cairo(
+  static TextStyle heading3({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 17,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle title({Color? color}) => GoogleFonts.cairo(
+  static TextStyle title({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 16,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle labelL({Color? color}) => GoogleFonts.cairo(
+  static TextStyle labelL({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle label({Color? color}) => GoogleFonts.cairo(
+  static TextStyle label({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 14,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle body({Color? color}) => GoogleFonts.cairo(
+  static TextStyle body({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 1.6,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle bodyS({Color? color}) => GoogleFonts.cairo(
+  static TextStyle bodyS({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.6,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle caption({Color? color}) => GoogleFonts.cairo(
+  static TextStyle caption({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle captionS({Color? color}) => GoogleFonts.cairo(
+  static TextStyle captionS({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 11,
         fontWeight: FontWeight.w400,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle micro({Color? color}) => GoogleFonts.cairo(
+  static TextStyle micro({Color? color}) => GoogleFonts.ibmPlexSansArabic(
         fontSize: 10,
         fontWeight: FontWeight.w700,
         height: 1.4,
@@ -102,7 +119,7 @@ class AppTheme {
 
   static ThemeData light() {
     final base = ThemeData.light(useMaterial3: true);
-    final cairoText = GoogleFonts.cairoTextTheme(base.textTheme).apply(
+    final plexText = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
       bodyColor: AppColors.text,
       displayColor: AppColors.text,
     );
@@ -112,22 +129,41 @@ class AppTheme {
         primary: AppColors.primary,
         onPrimary: AppColors.textOnDark,
         secondary: AppColors.accent,
-        onSecondary: Color(0xFF2A2010),
+        onSecondary: AppColors.textOnDark,
         tertiary: AppColors.accentSoft,
-        surface: AppColors.bg,
+        onTertiary: AppColors.accentText,
+        surface: AppColors.surface,
         onSurface: AppColors.text,
+        onSurfaceVariant: AppColors.text2,
+        surfaceContainerLowest: AppColors.surface,
+        surfaceContainerLow: AppColors.surface,
+        surfaceContainer: AppColors.surface,
+        surfaceContainerHigh: AppColors.surface,
+        surfaceContainerHighest: AppColors.surface2,
+        surfaceTint: Colors.transparent,
+        outline: AppColors.borderStrong,
+        outlineVariant: AppColors.border,
         error: AppColors.rejected,
         onError: AppColors.textOnDark,
       ),
       scaffoldBackgroundColor: AppColors.bg,
-      textTheme: cairoText,
-      primaryTextTheme: cairoText,
+      textTheme: plexText,
+      primaryTextTheme: plexText,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnDark,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.cairo(
+        // Signature 05 · Bronze base: a bronze rule under dark blocks.
+        shape: const Border(
+          bottom: BorderSide(
+            color: AppColors.accent,
+            width: AppColors.bronzeBase,
+          ),
+        ),
+        titleTextStyle: GoogleFonts.ibmPlexSansArabic(
           fontSize: 17,
           fontWeight: FontWeight.w700,
           color: AppColors.textOnDark,
@@ -144,21 +180,22 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: Colors.white,
+        fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
         ),
-        border: _outline(AppColors.border, width: 1.5),
-        enabledBorder: _outline(AppColors.border, width: 1.5),
-        focusedBorder: _outline(AppColors.primary, width: 1.5),
+        border: _outline(AppColors.borderStrong),
+        enabledBorder: _outline(AppColors.borderStrong),
+        // Sheet: focus is a bronze ring.
+        focusedBorder: _outline(AppColors.accent, width: 2),
         errorBorder: _outline(AppColors.rejected, width: 1.5),
         focusedErrorBorder: _outline(AppColors.rejected, width: 1.5),
-        labelStyle: GoogleFonts.cairo(
+        labelStyle: GoogleFonts.ibmPlexSansArabic(
           color: AppColors.text2,
           fontSize: 14,
         ),
-        hintStyle: GoogleFonts.cairo(
+        hintStyle: GoogleFonts.ibmPlexSansArabic(
           color: AppColors.text3,
           fontSize: 14,
         ),
@@ -171,7 +208,7 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: GoogleFonts.ibmPlexSansArabic(
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -183,11 +220,11 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           minimumSize: const Size.fromHeight(52),
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
+          side: const BorderSide(color: AppColors.primary),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: GoogleFonts.cairo(
+          textStyle: GoogleFonts.ibmPlexSansArabic(
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -196,8 +233,8 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          textStyle: GoogleFonts.cairo(fontWeight: FontWeight.w600),
+          foregroundColor: AppColors.accentText,
+          textStyle: GoogleFonts.ibmPlexSansArabic(fontWeight: FontWeight.w600),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -205,11 +242,11 @@ class AppTheme {
         unselectedLabelColor: AppColors.textOnDark.withValues(alpha: 0.65),
         indicatorColor: AppColors.accent,
         indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: GoogleFonts.cairo(
+        labelStyle: GoogleFonts.ibmPlexSansArabic(
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-        unselectedLabelStyle: GoogleFonts.cairo(
+        unselectedLabelStyle: GoogleFonts.ibmPlexSansArabic(
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
@@ -219,21 +256,57 @@ class AppTheme {
         thickness: 1,
         space: 1,
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.primary,
+      // Sheet: the primary call to action is the bronze fill.
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppColors.accent,
         foregroundColor: AppColors.textOnDark,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.rMd),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.rXl),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppColors.rXl),
+          ),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.primary700,
+        contentTextStyle: GoogleFonts.ibmPlexSansArabic(
+          fontSize: 14,
+          color: AppColors.textOnDark,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.rMd),
+        ),
+      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: AppColors.accent,
+        linearTrackColor: AppColors.concrete,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.border),
-        labelStyle: GoogleFonts.cairo(
+        labelStyle: GoogleFonts.ibmPlexSansArabic(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.text,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppColors.pill),
+          borderRadius: BorderRadius.circular(AppColors.rSm),
         ),
       ),
     );

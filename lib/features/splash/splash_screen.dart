@@ -96,7 +96,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   center: Alignment(0.0, -0.4),
                   radius: 0.55,
                   colors: [
-                    Color(0x12C8A36B), // rgba(200,163,107, ~0.07)
+                    Color(0x12857245), // rgba(200,163,107, ~0.07)
                     Colors.transparent,
                   ],
                 ),
@@ -110,10 +110,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo — 65 % of screen width
+                // Logo — vertical lockup, 42 % of screen width
                 Image.asset(
-                  'assets/logo-full-trans.png',
-                  width: screenWidth * 0.65,
+                  'assets/sunaa-lockup.png',
+                  width: screenWidth * 0.42,
                   fit: BoxFit.contain,
                 ),
 
@@ -128,7 +128,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 const Text(
                   'سير اعتماد المستندات',
                   style: TextStyle(
-                    fontFamily: 'Cairo',
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                     color: AppColors.text2,
@@ -173,7 +172,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
               'v $version · 2025',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontFamily: 'Cairo',
                 fontSize: 10,
                 color: AppColors.text3,
                 letterSpacing: 2,

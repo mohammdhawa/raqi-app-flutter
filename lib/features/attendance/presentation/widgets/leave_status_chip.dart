@@ -46,7 +46,7 @@ class LeaveStatusChip extends StatelessWidget {
       ),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

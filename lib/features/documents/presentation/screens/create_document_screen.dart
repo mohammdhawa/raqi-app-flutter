@@ -129,7 +129,7 @@ class _CreateDocumentScreenState extends ConsumerState<CreateDocumentScreen> {
         isScrollControlled: true,
         backgroundColor: Colors.white,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
         ),
         builder: (sheetContext) {
           return FractionallySizedBox(
@@ -428,7 +428,7 @@ class _CreateDocumentScreenState extends ConsumerState<CreateDocumentScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: AppColors.rejectedBg,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(
                           color: AppColors.rejected.withValues(alpha: 0.3),
                         ),
@@ -485,7 +485,7 @@ class _CreateDocumentScreenState extends ConsumerState<CreateDocumentScreen> {
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -545,7 +545,7 @@ class _CreateDocumentScreenState extends ConsumerState<CreateDocumentScreen> {
                     height: 36,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Icon(
                       Icons.chevron_right,
@@ -745,7 +745,7 @@ class _AlraqiSectionHeader extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    Color(0x4DC8A36B), // 30% gold
+                    Color(0x4D857245), // 30% gold
                     Colors.transparent,
                   ],
                   stops: [0.0, 0.3, 1.0],
@@ -867,7 +867,7 @@ class _FilePickerArea extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Icon(
                   Icons.upload_file_outlined,
@@ -916,7 +916,7 @@ class _FilePickerArea extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               color: AppColors.rejectedBg,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
             ),
             alignment: Alignment.center,
             child: Text(
@@ -963,7 +963,7 @@ class _FilePickerArea extends StatelessWidget {
                 height: 30,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Icon(
                   Icons.close,
@@ -1138,12 +1138,12 @@ class _AlraqiModeCard extends StatelessWidget {
                 color: isSelected
                     ? Colors.white.withValues(alpha: 0.16)
                     : AppColors.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Icon(
                 icon,
                 size: 20,
-                color: isSelected ? AppColors.accent : AppColors.primary,
+                color: isSelected ? AppColors.accentOnDark : AppColors.primary,
               ),
             ),
             const SizedBox(height: 10),
@@ -1207,7 +1207,7 @@ class _ApproversList extends StatelessWidget {
               return Material(
                 color: Colors.transparent,
                 elevation: 4,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(4),
                 child: child,
               );
             },
@@ -1252,7 +1252,7 @@ class _ApproversList extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   side: const BorderSide(color: AppColors.primary, width: 1.5),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   foregroundColor: AppColors.primary,
                   textStyle: const TextStyle(
@@ -1277,7 +1277,7 @@ class _ApproversList extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: isChief ? AppColors.accent : AppColors.border,
           width: isChief ? 1.5 : 1,
@@ -1286,7 +1286,7 @@ class _ApproversList extends StatelessWidget {
             ? const LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: [Color(0x0FC8A36B), Colors.transparent],
+                colors: [Color(0x0F857245), Colors.transparent],
               )
             : null,
       ),
@@ -1395,7 +1395,7 @@ class _ApproversList extends StatelessWidget {
                   height: 24,
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(6),
+                    borderRadius: BorderRadius.circular(2),
                   ),
                   child: const Icon(
                     Icons.close,
@@ -1414,7 +1414,7 @@ class _ApproversList extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
                 color: AppColors.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(AppColors.pill),
+                borderRadius: BorderRadius.circular(AppColors.rSm),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1449,7 +1449,7 @@ class _ApproversList extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           side: const BorderSide(color: AppColors.primary, width: 1.5),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4),
           ),
           foregroundColor: AppColors.primary,
           textStyle: const TextStyle(

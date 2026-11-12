@@ -108,7 +108,7 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
         title: const Text(
           'حذف المستند',
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
@@ -254,7 +254,7 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
               height: 36,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Icon(
                 Icons.chevron_right,
@@ -463,7 +463,7 @@ class _Header extends StatelessWidget {
           begin: Alignment(-0.7, -0.4),
           end: Alignment(0.9, 0.6),
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Stack(
         children: [
@@ -478,7 +478,7 @@ class _Header extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    const Color(0xFFC8A36B).withValues(alpha: 0.25),
+                    const Color(0xFF857245).withValues(alpha: 0.25),
                     Colors.transparent,
                   ],
                 ),
@@ -495,7 +495,7 @@ class _Header extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFFC8A36B).withValues(alpha: 0.35),
+                  color: const Color(0xFF857245).withValues(alpha: 0.35),
                   width: 1,
                 ),
               ),
@@ -526,7 +526,6 @@ class _Header extends StatelessWidget {
               Text(
                 document.title,
                 style: const TextStyle(
-                  fontFamily: 'Cairo',
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: AppColors.textOnDark,
@@ -628,20 +627,20 @@ class _Header extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppColors.pill),
+                    borderRadius: BorderRadius.circular(AppColors.rSm),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       const Icon(Icons.auto_awesome_outlined,
-                          size: 12, color: AppColors.accent),
+                          size: 12, color: AppColors.accentOnDark),
                       const SizedBox(width: 5),
                       Text(
                         'إنشاء من قالب: ${document.templateName ?? "غير معروف"}',
                         style: const TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                         ),
                       ),
                     ],
@@ -742,7 +741,7 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -753,7 +752,7 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
               onTap: _openPreview,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(15),
+                  top: Radius.circular(7),
                 ),
                 child: AspectRatio(
                   aspectRatio: 16 / 10,
@@ -766,9 +765,9 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
                             begin: Alignment(-0.6, -0.6),
                             end: Alignment(0.8, 0.8),
                             colors: [
-                              Color(0xFFF4EFE3),
-                              Color(0xFFE7DDC5),
-                              Color(0xFFD7C7A1),
+                              Color(0xFFF3F1EC),
+                              Color(0xFFE7E3DA),
+                              Color(0xFFD8D4CB),
                             ],
                           ),
                         ),
@@ -793,8 +792,8 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
                             color:
-                                const Color(0xFF0D1828).withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(AppColors.pill),
+                                const Color(0xFF0A221C).withValues(alpha: 0.75),
+                            borderRadius: BorderRadius.circular(AppColors.rSm),
                           ),
                           child: const Row(
                             mainAxisSize: MainAxisSize.min,
@@ -827,7 +826,7 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
                     color: _isPdf
                         ? AppColors.rejectedBg
                         : AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   alignment: Alignment.center,
                   child: _isPdf
@@ -898,7 +897,7 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
                       height: 36,
                       decoration: BoxDecoration(
                         color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Icon(
                         Icons.visibility_outlined,
@@ -1106,7 +1105,7 @@ class _StampedBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
         border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
       ),
       child: const Row(
@@ -1149,7 +1148,7 @@ class _AttachmentsCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -1229,7 +1228,7 @@ class _AttachmentTile extends ConsumerWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Row(
@@ -1242,7 +1241,7 @@ class _AttachmentTile extends ConsumerWidget {
               color: attachment.isPdf
                   ? AppColors.rejectedBg
                   : AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
             ),
             alignment: Alignment.center,
             child: attachment.isImage
@@ -1292,7 +1291,7 @@ class _AttachmentTile extends ConsumerWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Icon(Icons.visibility_outlined,
                     color: AppColors.text2, size: 18),
@@ -1334,7 +1333,7 @@ class _WorkflowCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -1401,7 +1400,7 @@ class _LogsCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -1564,7 +1563,7 @@ class _LogTile extends StatelessWidget {
                         horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
                       color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
                       border: Border(
                         right: BorderSide(
                           color: AppColors.accent,
@@ -1702,7 +1701,7 @@ class _FileActionButtonsState extends ConsumerState<_FileActionButtons> {
         height: 36,
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: loading
             ? Padding(
@@ -1927,7 +1926,7 @@ class _NotePromptDialogState extends State<_NotePromptDialog> {
 
     return AlertDialog(
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
       ),
       contentPadding: const EdgeInsets.all(20),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
@@ -2061,7 +2060,7 @@ class _CommentsCardState extends ConsumerState<_CommentsCard> {
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -2245,7 +2244,7 @@ class _CommentTile extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppColors.accentSoft,
-                      borderRadius: BorderRadius.circular(AppColors.pill),
+                      borderRadius: BorderRadius.circular(AppColors.rSm),
                     ),
                     child: const Text(
                       'للمعتمدين فقط',
@@ -2323,7 +2322,6 @@ class _VisibilityDropdown extends StatelessWidget {
           style: const TextStyle(
             fontSize: 12,
             color: AppColors.text,
-            fontFamily: 'Cairo',
           ),
           items: const [
             DropdownMenuItem(value: 'all', child: Text('الكل')),

@@ -288,7 +288,7 @@ class _AttendanceHeader extends StatelessWidget {
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 0.7,
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -325,7 +325,6 @@ class _AttendanceHeader extends StatelessWidget {
                     const Text(
                       'الحضور والانصراف',
                       style: TextStyle(
-                        fontFamily: 'Cairo',
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -352,15 +351,15 @@ class _AttendanceHeader extends StatelessWidget {
                     height: 38,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Center(
                       child: Image.asset(
-                        'assets/logo-symbol-gold.png',
+                        'assets/sunaa-mark-on-dark.png',
                         width: 26,
                         errorBuilder: (_, __, ___) => const Icon(
                           Icons.assured_workload_outlined,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                           size: 22,
                         ),
                       ),
@@ -390,7 +389,7 @@ class _HeaderIconBtn extends StatelessWidget {
         height: 36,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Icon(icon, color: Colors.white, size: 20),
       ),
@@ -530,14 +529,13 @@ class _CheckInOutButton extends StatelessWidget {
                         height: 28,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                         ),
                       ),
                       SizedBox(height: 14),
                       Text(
                         'جارٍ تحديد الموقع والتقاط الصورة…',
                         style: TextStyle(
-                          fontFamily: 'Cairo',
                           fontSize: 13,
                           color: Colors.white,
                         ),
@@ -558,7 +556,7 @@ class _CheckInOutButton extends StatelessWidget {
                           isCheckIn
                               ? Icons.fingerprint_rounded
                               : Icons.exit_to_app_rounded,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                           size: 28,
                         ),
                       ),
@@ -566,7 +564,6 @@ class _CheckInOutButton extends StatelessWidget {
                       Text(
                         label,
                         style: const TextStyle(
-                          fontFamily: 'Cairo',
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -880,7 +877,7 @@ class _RejectedChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.rejectedBg,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -913,7 +910,7 @@ class _IncompleteDayChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.pendingBg,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -951,7 +948,7 @@ class _TodayEmptyState extends StatelessWidget {
             height: 56,
             decoration: BoxDecoration(
               color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(
               Icons.event_note_outlined,
