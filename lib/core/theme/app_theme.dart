@@ -1,29 +1,39 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// Centralised theme for the Sunaa identity. IBM Plex Sans Arabic is the
-/// text face and IBM Plex Mono the label face (codes, counters, metadata);
-/// both come from google_fonts, which downloads and caches them at runtime —
-/// no font files needed in `assets/`.
+/// Centralised theme for the Sunaa identity, set in the brand's own fonts
+/// (SARH master brand guidelines, pp. 35-37), bundled under assets/fonts/:
+///
+/// * Cairo — all Arabic text, i.e. the whole interface ([arabicFamily]).
+/// * Poppins — numbers: codes, counters, balances ([numbers]).
+/// * Inter — English-only text such as emails and version strings ([latin]).
+///
+/// Qomra Arabic, the brand's display face, is not used: it needs an app
+/// licence first.
 class AppTheme {
   AppTheme._();
 
   // ── Typography helpers ─────────────────────────────────────────────
   // Each returns a standalone TextStyle so screens can use them directly:
   //   style: AppTheme.heading2()
-  // All use IBM Plex Sans Arabic via google_fonts. Plex tops out at 700, and
-  // Sunaa headings sit at 600–700.
+  // All use Cairo. The bundled Cairo has 300/400/600/700, so a w500 draws
+  // as Regular and a w800 as Bold.
 
-  /// Mono label — document codes, counters, phase/metadata lines.
-  static TextStyle mono({
+  static const String arabicFamily = 'Cairo';
+  static const String numbersFamily = 'Poppins';
+  static const String latinFamily = 'Inter';
+
+  /// Numbers — document codes, counters, balances, phase/metadata lines.
+  /// Poppins, per the brand's rule for numerical information.
+  static TextStyle numbers({
     double size = 12,
     Color? color,
     FontWeight weight = FontWeight.w400,
-    double letterSpacing = 0.5,
+    double letterSpacing = 0.3,
   }) =>
-      GoogleFonts.ibmPlexMono(
+      TextStyle(
+        fontFamily: numbersFamily,
         fontSize: size,
         fontWeight: weight,
         letterSpacing: letterSpacing,
@@ -31,84 +41,117 @@ class AppTheme {
         color: color ?? AppColors.text2,
       );
 
-  static TextStyle display({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  /// English-only text (an email, a version string) in Inter. Inter ships as
+  /// a variable font, so the weight is set on its `wght` axis as well.
+  static TextStyle latin({
+    double size = 14,
+    Color? color,
+    FontWeight weight = FontWeight.w400,
+    double? letterSpacing,
+    double? height,
+  }) =>
+      TextStyle(
+        fontFamily: latinFamily,
+        // Arabic mixed into an English string still gets the brand face.
+        fontFamilyFallback: const [arabicFamily],
+        fontSize: size,
+        fontWeight: weight,
+        fontVariations: [FontVariation('wght', weight.value.toDouble())],
+        letterSpacing: letterSpacing,
+        height: height,
+        color: color ?? AppColors.text,
+      );
+
+  static TextStyle display({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 22,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading1({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle heading1({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 20,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading2({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle heading2({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 18,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle heading3({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle heading3({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 17,
         fontWeight: FontWeight.w700,
         height: 1.4,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle title({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle title({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 16,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle labelL({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle labelL({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 15,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle label({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle label({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 14,
         fontWeight: FontWeight.w700,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle body({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle body({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 1.6,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle bodyS({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle bodyS({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 13,
         fontWeight: FontWeight.w400,
         height: 1.6,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle caption({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle caption({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 12,
         fontWeight: FontWeight.w600,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle captionS({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle captionS({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 11,
         fontWeight: FontWeight.w400,
         height: 1.5,
         color: color ?? AppColors.text,
       );
 
-  static TextStyle micro({Color? color}) => GoogleFonts.ibmPlexSansArabic(
+  static TextStyle micro({Color? color}) => TextStyle(
+        fontFamily: arabicFamily,
         fontSize: 10,
         fontWeight: FontWeight.w700,
         height: 1.4,
@@ -118,8 +161,15 @@ class AppTheme {
   // ── ThemeData ──────────────────────────────────────────────────────
 
   static ThemeData light() {
-    final base = ThemeData.light(useMaterial3: true);
-    final plexText = GoogleFonts.ibmPlexSansArabicTextTheme(base.textTheme).apply(
+    // fontFamily here, not only on the text theme: most screens build their
+    // own TextStyle(fontSize: …) and inherit the family from it.
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      fontFamily: arabicFamily,
+    );
+    final brandText = base.textTheme.apply(
+      fontFamily: arabicFamily,
       bodyColor: AppColors.text,
       displayColor: AppColors.text,
     );
@@ -147,8 +197,8 @@ class AppTheme {
         onError: AppColors.textOnDark,
       ),
       scaffoldBackgroundColor: AppColors.bg,
-      textTheme: plexText,
-      primaryTextTheme: plexText,
+      textTheme: brandText,
+      primaryTextTheme: brandText,
       appBarTheme: AppBarTheme(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.textOnDark,
@@ -163,7 +213,8 @@ class AppTheme {
             width: AppColors.bronzeBase,
           ),
         ),
-        titleTextStyle: GoogleFonts.ibmPlexSansArabic(
+        titleTextStyle: TextStyle(
+          fontFamily: arabicFamily,
           fontSize: 17,
           fontWeight: FontWeight.w700,
           color: AppColors.textOnDark,
@@ -191,11 +242,13 @@ class AppTheme {
         focusedBorder: _outline(AppColors.accent, width: 2),
         errorBorder: _outline(AppColors.rejected, width: 1.5),
         focusedErrorBorder: _outline(AppColors.rejected, width: 1.5),
-        labelStyle: GoogleFonts.ibmPlexSansArabic(
+        labelStyle: TextStyle(
+          fontFamily: arabicFamily,
           color: AppColors.text2,
           fontSize: 14,
         ),
-        hintStyle: GoogleFonts.ibmPlexSansArabic(
+        hintStyle: TextStyle(
+          fontFamily: arabicFamily,
           color: AppColors.text3,
           fontSize: 14,
         ),
@@ -208,7 +261,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
+          textStyle: TextStyle(
+            fontFamily: arabicFamily,
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -224,7 +278,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: GoogleFonts.ibmPlexSansArabic(
+          textStyle: TextStyle(
+            fontFamily: arabicFamily,
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -234,7 +289,8 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accentText,
-          textStyle: GoogleFonts.ibmPlexSansArabic(fontWeight: FontWeight.w600),
+          textStyle:
+              TextStyle(fontFamily: arabicFamily, fontWeight: FontWeight.w600),
         ),
       ),
       tabBarTheme: TabBarThemeData(
@@ -242,11 +298,13 @@ class AppTheme {
         unselectedLabelColor: AppColors.textOnDark.withValues(alpha: 0.65),
         indicatorColor: AppColors.accent,
         indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: GoogleFonts.ibmPlexSansArabic(
+        labelStyle: TextStyle(
+          fontFamily: arabicFamily,
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-        unselectedLabelStyle: GoogleFonts.ibmPlexSansArabic(
+        unselectedLabelStyle: TextStyle(
+          fontFamily: arabicFamily,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
@@ -283,7 +341,8 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.primary700,
-        contentTextStyle: GoogleFonts.ibmPlexSansArabic(
+        contentTextStyle: TextStyle(
+          fontFamily: arabicFamily,
           fontSize: 14,
           color: AppColors.textOnDark,
         ),
@@ -299,7 +358,8 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
         side: const BorderSide(color: AppColors.border),
-        labelStyle: GoogleFonts.ibmPlexSansArabic(
+        labelStyle: TextStyle(
+          fontFamily: arabicFamily,
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.text,

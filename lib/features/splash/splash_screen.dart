@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_info_provider.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../app_update/domain/app_release.dart';
 import '../app_update/presentation/app_update_providers.dart';
 import '../auth/presentation/providers/auth_controller.dart';
@@ -186,8 +187,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             child: Text(
               'v $version · 2025',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10,
+              style: AppTheme.latin(
+                size: 10,
                 color: AppColors.text3,
                 letterSpacing: 2,
               ),

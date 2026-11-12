@@ -70,7 +70,7 @@ class AlraqiDocCard extends StatelessWidget {
                               const Spacer(),
                               Text(
                                 'DOC-${document.id}',
-                                style: AppTheme.mono(
+                                style: AppTheme.numbers(
                                   size: 10,
                                   color: AppColors.text3,
                                 ),

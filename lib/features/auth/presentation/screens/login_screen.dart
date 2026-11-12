@@ -7,6 +7,7 @@ import '../../../../core/errors/api_failure.dart';
 import '../../../../core/providers/app_info_provider.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../providers/auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -403,10 +404,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
                         'SUNAA · v $version',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: Color(0xFF6F7873),
+                        style: AppTheme.latin(
+                          size: 11,
+                          color: const Color(0xFF6F7873),
                           letterSpacing: 1.5,
                         ),
                         textAlign: TextAlign.center,
@@ -526,6 +526,8 @@ class _AlraqiTextField extends StatefulWidget {
 
 class _AlraqiTextFieldState extends State<_AlraqiTextField> {
   final _focusNode = FocusNode();
+
+  bool get _isEmail => widget.keyboardType == TextInputType.emailAddress;
   bool _focused = false;
 
   @override
@@ -573,18 +575,24 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
         enabled: widget.enabled,
         onFieldSubmitted: widget.onFieldSubmitted,
         validator: widget.validator,
-        style: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-          color: Color(0xFF0E1613),
-        ),
+        // An email address is English text, so it's set in Inter (the brand's
+        // Latin face); everything else keeps the Arabic face.
+        style: _isEmail
+            ? AppTheme.latin(size: 14, color: const Color(0xFF0E1613))
+            : const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFF0E1613),
+              ),
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w400,
-            color: Color(0xFF6F7873),
-          ),
+          hintStyle: _isEmail
+              ? AppTheme.latin(size: 14, color: const Color(0xFF6F7873))
+              : const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFF6F7873),
+                ),
           prefixIcon: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
             child: Icon(
