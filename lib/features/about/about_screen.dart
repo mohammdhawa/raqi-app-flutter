@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/providers/app_info_provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../app_update/domain/app_release.dart';
 import '../app_update/presentation/app_update_providers.dart';
 import '../app_update/presentation/update_required_screen.dart'
@@ -139,24 +140,76 @@ class AboutScreen extends ConsumerWidget {
           // Gold rule
           Container(width: 40, height: 2, color: _accent),
           const SizedBox(height: 12),
-          // Mission text
+          // Company name, as the brand writes it: Arabic | Latin.
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(
+                  text: 'صُنع للإنشاءات',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _text,
+                  ),
+                ),
+                const TextSpan(
+                  text: '  |  ',
+                  style: TextStyle(fontSize: 14, color: _accent),
+                ),
+                TextSpan(
+                  text: 'SUNAA CONSTRUCTION',
+                  style: AppTheme.latin(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: _text,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          // About the company
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 300),
-            child: const Text(
-              'صنع للإنشاءات هي شركة متخصصة في الإنشاءات والمقاولات، تأسست عام 2020 في إدلب ثم انتقلت إلى حلب بعد التحرير. تميزت منذ انطلاقها بتقديم خدمات عالية الجودة قائمة على الثقة والمصداقية، تحت شعار: «نبني الثقة قبل الحجر».\n\nتسعى الشركة إلى التوسع في مختلف المدن السورية للمساهمة في إعادة الإعمار والتنمية العمرانية.\n\nنُمكِّن المؤسسات من إدارة سير اعتماد المستندات بكفاءة وشفافية، عبر منظومة رقمية تحترم تسلسل المسؤوليات وتضمن خصوصية البيانات في كل خطوة من خطوات القرار.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: _text2,
-                height: 1.8,
-              ),
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Column(
+              children: [
+                for (final paragraph in _aboutCompany)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      paragraph,
+                      textAlign: TextAlign.justify,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: _text2,
+                        height: 1.8,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  /// The company profile, as SUNAA supplied it.
+  static const _aboutCompany = [
+    'تُعدّ شركة صُنع للإنشاءات إحدى الشركات التابعة لصرح القابضة، والمتخصصة في '
+        'قطاع الإنشاءات والمقاولات وتنفيذ المشاريع الهندسية وأعمال البنية التحتية، '
+        'حيث تعمل ضمن رؤية مؤسسية تهدف إلى تطوير القطاع العمراني والمساهمة في بناء '
+        'بيئة عمرانية متكاملة ومستدامة.',
+    'تستند الشركة في أعمالها إلى الخبرات الهندسية والفنية، وتعتمد منهجيات عمل '
+        'منظمة تشمل مختلف مراحل تنفيذ المشاريع، بدءًا من التخطيط والتحضير وصولًا إلى '
+        'التنفيذ، وفق المتطلبات الفنية والهندسية المعتمدة.',
+    'وتسعى صُنع للإنشاءات، ضمن منظومة شركات صرح القابضة، إلى توسيع نطاق أعمالها '
+        'والمشاركة في المشاريع التنموية والاستثمارية، بما يسهم في دعم جهود إعادة '
+        'الإعمار وتطوير البنية التحتية في مختلف المناطق السورية.',
+  ];
 
   // ── 2. Info Tiles ──────────────────────────────────────────────────────────
   Widget _buildInfoTiles() {
@@ -240,7 +293,7 @@ class AboutScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         const Text(
-          'جميع الحقوق محفوظة © 2026 · صنع للإنشاءات',
+          'جميع الحقوق محفوظة © 2026 · صُنع للإنشاءات',
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 10,
