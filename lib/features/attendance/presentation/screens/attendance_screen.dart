@@ -129,7 +129,11 @@ class AttendanceScreen extends ConsumerWidget {
     final todayRecords = ref.watch(todayAttendanceProvider);
     final pendingCount = ref.watch(pendingAttendanceCountProvider);
     final topPadding = MediaQuery.of(context).padding.top;
-    final isHome = !context.canPop();
+    // Home when this page is the bottom of the stack — not "nothing can pop":
+    // a sheet or dialog over the home (the what's-new sheet on launch) makes
+    // canPop() true, and a rebuild while it was open left the header showing
+    // a back arrow instead of logout after it closed.
+    final isHome = ModalRoute.of(context)?.isFirst ?? true;
     final nextType = status?.opposite ?? AttendanceType.checkIn;
 
     // Pre-disable the tapped action whenever we can already predict the server
