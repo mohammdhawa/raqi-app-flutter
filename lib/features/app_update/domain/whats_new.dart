@@ -30,11 +30,10 @@ class WhatsNewItem {
 
 const Map<int, WhatsNew> kWhatsNew = {
   // Most users update to this straight from 1.0.9+10, the last «الراقي»
-  // build, so it covers everything since then. Users on 1.1.3+13 see it too,
-  // which repeats a few lines but also tells them about the new name and
-  // About page.
-  14: WhatsNew(
-    version: '1.1.4',
+  // build, so it covers everything since then. Users on 1.1.3/1.1.4 see it
+  // too, which repeats a few lines.
+  15: WhatsNew(
+    version: '1.1.5',
     title: 'أهلاً بك في «SUNAA»',
     intro: 'أصبح تطبيق «الراقي» باسم «SUNAA» من صُنع للإنشاءات. '
         'هذه أبرز التغييرات منذ الإصدار 1.0.9، وحسابك وبياناتك وسجلاتك كلها كما هي.',
@@ -46,7 +45,7 @@ const Map<int, WhatsNew> kWhatsNew = {
       ),
       WhatsNewItem(
         'شاشة الفريق',
-        'للمديرين والموارد البشرية: من الحاضر ومن الغائب ومن في إجازة لأي يوم، '
+        'للمدراء والموارد البشرية: الحضور والغياب ومن في إجازة لأي يوم، '
             'مع تسجيل عودة الموظف من إجازته قبل انتهائها وإعادة الأيام المتبقية '
             'إلى رصيده.',
       ),
