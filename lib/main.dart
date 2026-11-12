@@ -12,6 +12,7 @@ import 'core/router/app_router.dart';
 import 'core/services/push_notification_service.dart';
 import 'core/theme/app_theme.dart';
 import 'core/utils/payload_ids.dart';
+import 'features/app_update/presentation/app_update_providers.dart';
 import 'features/attendance/presentation/providers/attendance_capture_recovery.dart';
 import 'features/attendance/presentation/providers/attendance_controller.dart';
 import 'features/attendance/presentation/providers/attendance_sync_service.dart';
@@ -72,6 +73,8 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      // A closed update banner comes back, and the server is asked again.
+      onAppResumed(ref);
       ref.read(attendanceSyncServiceProvider).syncPending();
       // Refetch today's records on every resume. Two things can have changed
       // while the app was away, and only one of them is a date: the calendar

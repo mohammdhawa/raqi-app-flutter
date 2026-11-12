@@ -4,7 +4,6 @@ import 'package:doc_approval/features/app_update/presentation/update_available_b
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 AppRelease _release({
   int latestBuild = 12,
@@ -109,8 +108,6 @@ void main() {
       );
     }
 
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-
     testWidgets('shows for an optional update and hides once dismissed',
         (tester) async {
       await pump(tester, AppUpdateAvailable(_release()));
@@ -123,22 +120,35 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('update-available-banner')), findsNothing);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('app_update_dismissed_build'), 12);
     });
 
-    testWidgets('stays hidden for a build the user already dismissed',
+    testWidgets('comes back on the next launch after being dismissed',
         (tester) async {
-      SharedPreferences.setMockInitialValues({'app_update_dismissed_build': 12});
+      await pump(tester, AppUpdateAvailable(_release()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('لاحقاً'));
+      await tester.pumpAndSettle();
+
+      // A fresh ProviderScope is a fresh launch: nothing carried over.
+      await tester.pumpWidget(const SizedBox());
       await pump(tester, AppUpdateAvailable(_release()));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('update-available-banner')), findsNothing);
+      expect(find.byKey(const Key('update-available-banner')), findsOneWidget);
     });
 
-    testWidgets('comes back when a newer build is published', (tester) async {
-      SharedPreferences.setMockInitialValues({'app_update_dismissed_build': 12});
-      await pump(tester, AppUpdateAvailable(_release(latestBuild: 13)));
+    testWidgets('comes back when the app returns to the foreground',
+        (tester) async {
+      await pump(tester, AppUpdateAvailable(_release()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('لاحقاً'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('update-available-banner')), findsNothing);
+
+      // A ConsumerWidget's element is the WidgetRef main.dart hands over.
+      onAppResumed(
+        tester.element(find.byType(UpdateAvailableBanner)) as WidgetRef,
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('update-available-banner')), findsOneWidget);
