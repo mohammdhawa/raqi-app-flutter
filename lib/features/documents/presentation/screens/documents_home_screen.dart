@@ -227,6 +227,14 @@ class _AppBarSection extends StatelessWidget {
                           onTap: () => context.push('/attendance'),
                         ),
                       ],
+                      if (user != null && user.canViewTeam) ...[
+                        const SizedBox(width: 8),
+                        _HeaderIconBtn(
+                          key: const Key('header-team-button'),
+                          icon: Icons.groups_outlined,
+                          onTap: () => context.push('/team'),
+                        ),
+                      ],
 
                       const Spacer(),
 
@@ -299,7 +307,7 @@ class _AppBarSection extends StatelessWidget {
 }
 
 class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({required this.icon, required this.onTap});
+  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 

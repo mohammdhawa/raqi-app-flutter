@@ -320,6 +320,16 @@ class _AttendanceHeader extends StatelessWidget {
                   icon: Icons.history_rounded,
                   onTap: () => context.push('/attendance/history'),
                 ),
+                // HR's home is this screen, so the team board is reached from
+                // here; a manager arriving from documents has it there too.
+                if (user?.canViewTeam ?? false) ...[
+                  const SizedBox(width: 8),
+                  _HeaderIconBtn(
+                    key: const Key('header-team-button'),
+                    icon: Icons.groups_outlined,
+                    onTap: () => context.push('/team'),
+                  ),
+                ],
 
                 const Spacer(),
 
@@ -380,7 +390,7 @@ class _AttendanceHeader extends StatelessWidget {
 }
 
 class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({required this.icon, required this.onTap});
+  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 

@@ -22,6 +22,7 @@ import '../../features/notifications/domain/notification_model.dart';
 import '../../features/notifications/presentation/screens/broadcast_notification_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../features/team/presentation/team_screen.dart';
 
 /// App router. Uses a small [Listenable] adapter so go_router rebuilds when
 /// the auth state changes (login / logout / forced-logout via 401).
@@ -62,6 +63,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (authState is AuthAuthenticated &&
           onDocumentRoute &&
           !authState.user.canUseDocumentWorkflow) {
+        return '/';
+      }
+
+      // Same fail-closed reading for the team board: the server refuses the
+      // data anyway, but a user without the capability shouldn't land on a
+      // screen that can only show an error.
+      if (authState is AuthAuthenticated &&
+          state.matchedLocation == '/team' &&
+          !authState.user.canViewTeam) {
         return '/';
       }
       return null;
@@ -124,6 +134,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'devices',
             builder: (_, __) => const DevicesScreen(),
+          ),
+          GoRoute(
+            path: 'team',
+            builder: (_, __) => const TeamScreen(),
           ),
           GoRoute(
             path: 'attendance',
