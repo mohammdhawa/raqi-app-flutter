@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/about/about_screen.dart';
+import '../../features/app_update/domain/app_release.dart';
+import '../../features/app_update/presentation/app_update_providers.dart';
+import '../../features/app_update/presentation/update_required_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_history_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_detail_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_form_screen.dart';
 import '../../features/attendance/presentation/screens/leave_screen.dart';
 import '../../features/auth/domain/user.dart';
+import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/documents/presentation/screens/create_document_screen.dart';
@@ -35,6 +39,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       // While on splash, let SplashScreen handle its own navigation.
       if (onSplash) return null;
 
+      // A build below the server's minimum goes nowhere but the update screen,
+      // logged in or not. The check fails open (see appUpdateStatusProvider),
+      // so this only ever fires on an explicit answer from the server.
+      final updateRequired = ref.read(appUpdateStatusProvider).valueOrNull
+          is AppUpdateRequired;
+      final onUpdateScreen = state.matchedLocation == '/update-required';
+      if (updateRequired) return onUpdateScreen ? null : '/update-required';
+      if (onUpdateScreen) return '/splash';
+
       // Wait for the bootstrap to finish before redirecting anywhere.
       if (authState is AuthInitial) return '/splash';
 
@@ -57,6 +70,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/splash',
         builder: (_, __) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/update-required',
+        builder: (_, __) => const UpdateRequiredScreen(),
       ),
       GoRoute(
         path: '/login',
@@ -103,6 +120,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'about',
             builder: (_, __) => const AboutScreen(),
+          ),
+          GoRoute(
+            path: 'devices',
+            builder: (_, __) => const DevicesScreen(),
           ),
           GoRoute(
             path: 'attendance',
@@ -185,13 +206,21 @@ class _AuthRouterNotifier extends ChangeNotifier {
     _sub = ref.listen<AuthState>(authControllerProvider, (_, __) {
       notifyListeners();
     });
+    // Re-run the redirect when the update check lands or is re-checked, so a
+    // raised minimum blocks the app and an installed update releases it.
+    _updateSub = ref.listen<AsyncValue<AppUpdateStatus>>(
+      appUpdateStatusProvider,
+      (_, __) => notifyListeners(),
+    );
   }
 
   late final ProviderSubscription<AuthState> _sub;
+  late final ProviderSubscription<AsyncValue<AppUpdateStatus>> _updateSub;
 
   @override
   void dispose() {
     _sub.close();
+    _updateSub.close();
     super.dispose();
   }
 }

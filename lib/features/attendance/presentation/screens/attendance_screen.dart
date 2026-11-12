@@ -8,6 +8,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/user.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/widgets/session_staleness_notice.dart';
+import '../../../app_update/presentation/update_available_banner.dart';
+import '../../../app_update/presentation/whats_new_sheet.dart';
 import '../../../notifications/presentation/widgets/notification_bell_icon.dart';
 import '../../domain/attendance_record.dart';
 import '../../domain/attendance_window.dart';
@@ -169,6 +171,8 @@ class AttendanceScreen extends ConsumerWidget {
               onLogout: () => _confirmAndLogout(context, ref),
             ),
             const SessionStalenessNotice(),
+            const UpdateAvailableBanner(),
+            const WhatsNewLauncher(),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,

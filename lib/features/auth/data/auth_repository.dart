@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
-
 import 'package:dio/dio.dart' show DioException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/device_label.dart';
 import '../../../core/storage/token_storage.dart';
 import '../domain/user.dart';
 
@@ -40,13 +39,14 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
+    final deviceName = await currentDeviceLabel();
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
           '/login',
           data: {
             'email': email,
             'password': password,
             'platform': 'mobile',
-            'device_name': 'Flutter ${Platform.operatingSystem}',
+            'device_name': deviceName,
           },
         ));
     final data = response.data!;

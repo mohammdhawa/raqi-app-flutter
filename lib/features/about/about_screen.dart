@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_info_provider.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../app_update/domain/app_release.dart';
+import '../app_update/presentation/app_update_providers.dart';
+import '../app_update/presentation/update_required_screen.dart'
+    show openDownloadPageOrShowLink;
 
 /// ──────────────────────────────────────────────────────────────────────────────
 /// About Screen — SESSION 8
@@ -39,6 +44,10 @@ class AboutScreen extends ConsumerWidget {
                     _buildCompanySection(context),
                     const SizedBox(height: 22),
                     _buildInfoTiles(),
+                    const SizedBox(height: 22),
+                    const _UpdateCheckCard(),
+                    const SizedBox(height: 10),
+                    const _DevicesEntry(),
                     const SizedBox(height: 24),
                     _buildVersionLegal(ref.watch(appVersionProvider)),
                     const SizedBox(height: 24),
@@ -240,6 +249,110 @@ class AboutScreen extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ── Update check ─────────────────────────────────────────────────────────────
+class _UpdateCheckCard extends ConsumerWidget {
+  const _UpdateCheckCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(appUpdateStatusProvider);
+    final checking = async.isLoading;
+    final status = async.valueOrNull;
+
+    final (String label, IconData icon, Color color, AppRelease? release) =
+        switch (status) {
+      AppUpdateRequired(:final release) =>
+        ('يلزم التحديث إلى ${release.latestVersion}', Icons.error_outline,
+            AppColors.rejected, release),
+      AppUpdateAvailable(:final release) =>
+        ('إصدار جديد متاح: ${release.latestVersion}',
+            Icons.system_update_alt_rounded, AppColors.accent, release),
+      _ => ('لديك أحدث إصدار متاح', Icons.check_circle_outline,
+          AppColors.approved, null),
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(checking ? Icons.sync : icon, size: 20, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  checking ? 'جارٍ التحقق من التحديثات…' : label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (release != null && !checking)
+            FilledButton.icon(
+              icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+              label: const Text('تنزيل التحديث'),
+              onPressed: () =>
+                  openDownloadPageOrShowLink(context, release.downloadPageUrl),
+            )
+          else
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('التحقق من التحديثات'),
+              onPressed:
+                  checking ? null : () => ref.invalidate(appUpdateStatusProvider),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Signed-in devices entry ──────────────────────────────────────────────────
+class _DevicesEntry extends StatelessWidget {
+  const _DevicesEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: ListTile(
+        key: const Key('about-devices-entry'),
+        leading: const Icon(Icons.devices_outlined, color: AppColors.primary),
+        title: const Text(
+          'الأجهزة المسجّل دخولها',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+        subtitle: const Text(
+          'راجع أجهزتك وسجّل الخروج من أي جهاز آخر',
+          style: TextStyle(fontSize: 11, color: AppColors.text3),
+        ),
+        trailing: const Icon(Icons.chevron_left, color: AppColors.text3),
+        onTap: () => context.push('/devices'),
+      ),
     );
   }
 }

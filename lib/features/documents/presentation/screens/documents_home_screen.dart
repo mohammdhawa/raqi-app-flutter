@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/widgets/session_staleness_notice.dart';
+import '../../../app_update/presentation/update_available_banner.dart';
+import '../../../app_update/presentation/whats_new_sheet.dart';
 import '../../data/documents_repository.dart';
 import '../providers/documents_list_controller.dart';
 import '../widgets/document_list_item.dart';
@@ -116,6 +118,8 @@ class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen>
             ),
 
             const SessionStalenessNotice(),
+            const UpdateAvailableBanner(),
+            const WhatsNewLauncher(),
 
             // ── Tab Content ──────────────────────────────────────────
             Expanded(

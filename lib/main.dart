@@ -38,6 +38,8 @@ void main() async {
     ProviderScope(
       overrides: [
         appVersionProvider.overrideWithValue(packageInfo.version),
+        appBuildNumberProvider
+            .overrideWithValue(int.tryParse(packageInfo.buildNumber)),
       ],
       child: const DocApprovalApp(),
     ),
