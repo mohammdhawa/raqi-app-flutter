@@ -267,7 +267,7 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'Sunaa',
+      title: 'SUNAA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,
