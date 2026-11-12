@@ -39,13 +39,15 @@ class _WhatsNewLauncherState extends ConsumerState<WhatsNewLauncher> {
 
   Future<void> _maybeShow() async {
     final build = ref.read(appBuildNumberProvider);
-    final entry = build == null ? null : widget.notes[build];
-    if (build == null || entry == null) return;
+    if (build == null) return;
 
+    final WhatsNew entry;
     try {
       final prefs = await SharedPreferences.getInstance();
       final seen = prefs.getInt(WhatsNewLauncher.prefsKey) ?? 0;
-      if (seen >= build) return;
+      final found = whatsNewFor(widget.notes, build: build, seen: seen);
+      if (found == null) return;
+      entry = found;
       await prefs.setInt(WhatsNewLauncher.prefsKey, build);
     } catch (_) {
       // Prefs unavailable: skip rather than risk showing it on every launch.
@@ -58,6 +60,18 @@ class _WhatsNewLauncherState extends ConsumerState<WhatsNewLauncher> {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// The newest entry above [seen] and no later than [build], or null.
+@visibleForTesting
+WhatsNew? whatsNewFor(
+  Map<int, WhatsNew> notes, {
+  required int build,
+  required int seen,
+}) {
+  final keys = notes.keys.where((k) => k > seen && k <= build).toList()
+    ..sort();
+  return keys.isEmpty ? null : notes[keys.last];
 }
 
 Future<void> showWhatsNewSheet(BuildContext context, WhatsNew entry) {

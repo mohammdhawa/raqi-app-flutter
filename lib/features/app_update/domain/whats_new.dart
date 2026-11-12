@@ -2,9 +2,11 @@
 /// offline and always matches what the user actually installed.
 ///
 /// Add an entry keyed by the new build number (the integer after `+` in
-/// pubspec.yaml) when a release has something worth telling users. A build
-/// with no entry shows nothing. Keep it in step with `notes` in the backend's
-/// config/app_release.php, which the download page shows.
+/// pubspec.yaml) when a release has something worth telling users. On launch
+/// the newest entry the user hasn't seen, up to the installed build, is shown
+/// — so a build without its own entry still shows what came before it, once.
+/// Keep it in step with `notes` in the backend's config/app_release.php, which
+/// the download page shows.
 class WhatsNew {
   const WhatsNew({
     required this.version,
@@ -27,10 +29,12 @@ class WhatsNewItem {
 }
 
 const Map<int, WhatsNew> kWhatsNew = {
-  11: WhatsNew(
-    version: '1.1.0',
-    title: 'أهلاً بك في «صنع»',
-    intro: 'أصبح تطبيق «الراقي» باسم «صنع» وبشعار جديد. '
+  // The first release since the rebrand, so it carries everything since the
+  // last «الراقي» build (1.0.9+10).
+  13: WhatsNew(
+    version: '1.1.3',
+    title: 'أهلاً بك في «Sunaa»',
+    intro: 'أصبح تطبيق «الراقي» باسم «Sunaa» من صنع للإنشاءات، بشعار جديد. '
         'حسابك وبياناتك وسجلاتك كلها كما هي.',
     items: [
       WhatsNewItem(
@@ -44,6 +48,11 @@ const Map<int, WhatsNew> kWhatsNew = {
       WhatsNewItem(
         'الأجهزة المسجّل دخولها',
         'من «من نحن» يمكنك رؤية الأجهزة التي سجّلت الدخول بحسابك وتسجيل الخروج من أي جهاز لا تعرفه.',
+      ),
+      WhatsNewItem(
+        'شاشة الفريق',
+        'للمديرين والموارد البشرية: من الحاضر ومن الغائب ومن في إجازة لأي يوم، '
+            'مع تسجيل عودة الموظف من إجازته قبل انتهائها.',
       ),
       WhatsNewItem(
         'حضور أكثر موثوقية',

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:doc_approval/core/providers/app_info_provider.dart';
 import 'package:doc_approval/features/app_update/domain/whats_new.dart';
 import 'package:doc_approval/features/app_update/presentation/whats_new_sheet.dart';
@@ -52,8 +54,19 @@ void main() {
     expect(find.byKey(const Key('whats-new-sheet')), findsNothing);
   });
 
-  testWidgets('shows nothing for a build without notes', (tester) async {
-    SharedPreferences.setMockInitialValues({});
+  testWidgets('a build without notes shows the latest ones not yet seen',
+      (tester) async {
+    // Someone jumping from build 10 straight to 12 still hears about 11.
+    SharedPreferences.setMockInitialValues({WhatsNewLauncher.prefsKey: 10});
+    await _pump(tester, build: 12);
+    await tester.pumpAndSettle();
+
+    expect(find.text('عنوان التجربة'), findsOneWidget);
+  });
+
+  testWidgets('a build without notes shows nothing once the latest are seen',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({WhatsNewLauncher.prefsKey: 11});
     await _pump(tester, build: 12);
     await tester.pumpAndSettle();
 
@@ -74,8 +87,25 @@ void main() {
     expect(find.byKey(const Key('whats-new-sheet')), findsNothing);
   });
 
-  test('the shipped build has notes', () {
-    expect(kWhatsNew[11], isNotNull);
-    expect(kWhatsNew[11]!.items, isNotEmpty);
+  test('the build in pubspec.yaml has notes of its own', () {
+    // Guards the release step that is easiest to forget: bumping the version
+    // without telling users what changed.
+    final version = RegExp(r'^version:\s*\S+\+(\d+)', multiLine: true)
+        .firstMatch(File('pubspec.yaml').readAsStringSync())!;
+    final build = int.parse(version.group(1)!);
+    expect(kWhatsNew[build], isNotNull, reason: 'add kWhatsNew[$build]');
+    expect(kWhatsNew[build]!.items, isNotEmpty);
+  });
+
+  test('picks the newest unseen entry up to the installed build', () {
+    const a = WhatsNew(version: 'a', title: 'a', items: []);
+    const b = WhatsNew(version: 'b', title: 'b', items: []);
+    const notes = {11: a, 13: b};
+
+    expect(whatsNewFor(notes, build: 13, seen: 10), same(b));
+    expect(whatsNewFor(notes, build: 14, seen: 10), same(b)); // no entry for 14
+    expect(whatsNewFor(notes, build: 12, seen: 10), same(a));
+    expect(whatsNewFor(notes, build: 14, seen: 13), isNull); // already seen
+    expect(whatsNewFor(notes, build: 10, seen: 0), isNull);
   });
 }
