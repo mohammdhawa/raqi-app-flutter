@@ -364,7 +364,23 @@ class DocumentsRepository {
     final nextPending = ((json['next_pending_users'] as List?) ?? [])
         .map((e) => User.fromJson(e as Map<String, dynamic>))
         .toList();
-    return Document.fromJson(docJson, nextPendingUsers: nextPending);
+    return Document.fromJson(
+      docJson,
+      nextPendingUsers: nextPending,
+      stampStatus: StampStatus.fromEnvelope(json),
+    );
+  }
+
+  /// `POST /me/stamp-request` — asks the system administrators to add the
+  /// official stamp of the unit the caller manages. Returns the server's
+  /// confirmation message.
+  Future<String> requestUnitStamp({String? note}) async {
+    final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
+      '/me/stamp-request',
+      data: {if (note != null && note.isNotEmpty) 'note': note},
+    ));
+    return (response.data?['message'] as String?) ??
+        'تم إرسال طلبك إلى إدارة النظام.';
   }
 }
 

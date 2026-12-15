@@ -245,7 +245,11 @@ class _GeneratedDocumentFormScreenState
   Future<List<User>> _loadApproverCandidates() async {
     final all =
         await ref.read(usersRepositoryProvider).searchPotentialApprovers();
-    return all.where((user) => !user.isChief).toList();
+    // Only a unit's designated manager may decide (and stamp) — the server
+    // refuses anyone else as an approver, so they are not offered here.
+    return all
+        .where((user) => !user.isChief && user.isDesignatedUnitManager)
+        .toList();
   }
 
   Future<void> _pickApprovers() async {

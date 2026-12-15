@@ -59,9 +59,24 @@ class _FakeUsersRepository extends Fake implements UsersRepository {
   @override
   Future<List<User>> searchPotentialApprovers({String? search}) async {
     searchCalls++;
+    // Designated unit managers: only they are offered as approvers.
     return const [
-      User(id: 2, name: 'مدير أول', email: 'm1@al-raqi.sa', role: 'manager'),
-      User(id: 3, name: 'مدير ثانٍ', email: 'm2@al-raqi.sa', role: 'manager'),
+      User(
+        id: 2,
+        name: 'مدير أول',
+        email: 'm1@al-raqi.sa',
+        role: 'manager',
+        managedUnitLabel: 'القسم',
+        managedUnitName: 'قسم النقدية',
+      ),
+      User(
+        id: 3,
+        name: 'مدير ثانٍ',
+        email: 'm2@al-raqi.sa',
+        role: 'manager',
+        managedUnitLabel: 'القسم',
+        managedUnitName: 'قسم الحسابات',
+      ),
     ];
   }
 }

@@ -10,6 +10,9 @@ class User {
     this.sectionId,
     this.departmentName,
     this.sectionName,
+    this.officeName,
+    this.managedUnitLabel,
+    this.managedUnitName,
     this.attendanceCheck = false,
     this.canViewAttendance = false,
     this.sessionStale = false,
@@ -23,6 +26,17 @@ class User {
   final int? sectionId;
   final String? departmentName;
   final String? sectionName;
+
+  /// The office (المكتب) within the section, when the user sits in one.
+  final String? officeName;
+
+  /// The organizational unit this user is the designated manager of —
+  /// «الإدارة العامة», «الإدارة», «القسم» or «المكتب» — and its name. Only a
+  /// designated manager may approve or reject, with that unit's stamp.
+  final String? managedUnitLabel;
+  final String? managedUnitName;
+
+  bool get isDesignatedUnitManager => managedUnitName != null;
 
   /// Whether this user is gated into the attendance check-in/out flow
   /// (`attendance_check` on the backend — required for `/api/attendance/*`).
@@ -58,6 +72,8 @@ class User {
   factory User.fromJson(Map<String, dynamic> json) {
     final dept = json['department'] as Map<String, dynamic>?;
     final sect = json['section'] as Map<String, dynamic>?;
+    final office = json['office'] as Map<String, dynamic>?;
+    final managed = json['managed_unit'] as Map<String, dynamic>?;
     return User(
       id: json['id'] as int,
       name: json['name'] as String,
@@ -67,6 +83,9 @@ class User {
       sectionId: json['section_id'] as int?,
       departmentName: dept?['name'] as String?,
       sectionName: sect?['name'] as String?,
+      officeName: office?['name'] as String?,
+      managedUnitLabel: managed?['label'] as String?,
+      managedUnitName: managed?['name'] as String?,
       attendanceCheck: (json['attendance_check'] as bool?) ?? false,
       canViewAttendance: (json['can_view_attendance'] as bool?) ?? false,
     );
@@ -81,6 +100,9 @@ class User {
         'section_id': sectionId,
         if (departmentName != null) 'department': {'name': departmentName},
         if (sectionName != null) 'section': {'name': sectionName},
+        if (officeName != null) 'office': {'name': officeName},
+        if (managedUnitName != null)
+          'managed_unit': {'label': managedUnitLabel, 'name': managedUnitName},
         'attendance_check': attendanceCheck,
         'can_view_attendance': canViewAttendance,
       };
@@ -94,6 +116,9 @@ class User {
         sectionId: sectionId,
         departmentName: departmentName,
         sectionName: sectionName,
+        officeName: officeName,
+        managedUnitLabel: managedUnitLabel,
+        managedUnitName: managedUnitName,
         attendanceCheck: attendanceCheck,
         canViewAttendance: canViewAttendance,
         sessionStale: sessionStale ?? this.sessionStale,
