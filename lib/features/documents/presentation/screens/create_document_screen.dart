@@ -119,7 +119,11 @@ class _CreateDocumentScreenState extends ConsumerState<CreateDocumentScreen> {
   Future<List<User>> _loadApproverCandidates() async {
     final all =
         await ref.read(usersRepositoryProvider).searchPotentialApprovers();
-    return all.where((user) => !user.isChief).toList();
+    // Only a unit's designated manager may decide (and stamp) — the server
+    // refuses anyone else as an approver, so they are not offered here.
+    return all
+        .where((user) => !user.isChief && user.isDesignatedUnitManager)
+        .toList();
   }
 
   Future<void> _pickApprovers() async {
@@ -1213,8 +1217,8 @@ class _ApproversList extends StatelessWidget {
             },
             itemBuilder: (context, index, reorder) {
               final user = approvers[index];
-              return _buildApproverRow(context, user, index, user.isChief,
-                  reorder);
+              return _buildApproverRow(
+                  context, user, index, user.isChief, reorder);
             },
           ),
           const SizedBox(height: 12),

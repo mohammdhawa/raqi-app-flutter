@@ -1,4 +1,7 @@
 import '../../auth/domain/user.dart';
+import 'stamp_status.dart';
+
+export 'stamp_status.dart';
 
 enum DocumentStatus {
   pending,
@@ -198,6 +201,7 @@ class Document {
     this.importNumber,
     this.attachments = const [],
     this.nextPendingUsers = const [],
+    this.stampStatus = StampStatus.ok,
   });
 
   final int id;
@@ -245,6 +249,10 @@ class Document {
   /// next — for sequential mode this is one user, for parallel it can
   /// be many.
   final List<User> nextPendingUsers;
+
+  /// Only populated by the details endpoint: whether the current user's
+  /// unit stamp lets them decide. See [StampStatus].
+  final StampStatus stampStatus;
 
   bool get isGenerated => origin == 'generated';
   bool get isUploaded => origin == 'uploaded';
@@ -317,6 +325,7 @@ class Document {
   factory Document.fromJson(
     Map<String, dynamic> json, {
     List<User> nextPendingUsers = const [],
+    StampStatus stampStatus = StampStatus.ok,
   }) {
     // Extract template name — may come nested or flat.
     String? templateName;
@@ -356,11 +365,13 @@ class Document {
           .map((e) => DocumentLog.fromJson(e as Map<String, dynamic>))
           .toList(),
       nextPendingUsers: nextPendingUsers,
+      stampStatus: stampStatus,
     );
   }
 
   Document copyWith({
     List<User>? nextPendingUsers,
+    StampStatus? stampStatus,
   }) =>
       Document(
         id: id,
@@ -385,6 +396,7 @@ class Document {
         workflows: workflows,
         logs: logs,
         nextPendingUsers: nextPendingUsers ?? this.nextPendingUsers,
+        stampStatus: stampStatus ?? this.stampStatus,
       );
 }
 

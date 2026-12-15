@@ -195,6 +195,29 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
     }
   }
 
+  /// "Contact the administration": asks the admins to add the official
+  /// stamp of the unit this user manages. Returns true once the request was
+  /// accepted, so the button can stay in its sent state.
+  Future<bool> _requestStamp() async {
+    try {
+      final message =
+          await ref.read(documentsRepositoryProvider).requestUnitStamp();
+      _scheduleSnack(message);
+      return true;
+    } on ApiFailure catch (failure) {
+      if (!mounted) return false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.statusRejected,
+          content: Text(
+            arabicMessageFor(failure.code, fallback: failure.message),
+          ),
+        ),
+      );
+      return false;
+    }
+  }
+
   void _propagateToLists(Document updated) {
     for (final type in DocumentListType.values) {
       final exists = ref.exists(documentsListProvider(type));
@@ -316,6 +339,7 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
         isActing: state.isActing,
         onApprove: _approve,
         onReject: _reject,
+        onRequestStamp: _requestStamp,
       ),
     );
   }
@@ -1750,6 +1774,7 @@ class _ActionBar extends StatefulWidget {
     required this.isActing,
     required this.onApprove,
     required this.onReject,
+    required this.onRequestStamp,
   });
 
   final Document? document;
@@ -1757,16 +1782,35 @@ class _ActionBar extends StatefulWidget {
   final bool isActing;
   final Future<void> Function(String? note) onApprove;
   final Future<void> Function(String? note) onReject;
+  final Future<bool> Function() onRequestStamp;
 
   @override
   State<_ActionBar> createState() => _ActionBarState();
 }
 
 class _ActionBarState extends State<_ActionBar> {
+  bool _requesting = false;
+  bool _requested = false;
+
+  Future<void> _sendStampRequest() async {
+    setState(() => _requesting = true);
+    final sent = await widget.onRequestStamp();
+    if (!mounted) return;
+    setState(() {
+      _requesting = false;
+      _requested = sent;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final canAct = widget.document != null &&
         widget.document!.isTurnOf(widget.currentUser);
+    final stamp = widget.document?.stampStatus ?? StampStatus.ok;
+    // The server refuses the decision too; the buttons stay visible but
+    // disabled so the manager sees what is waiting for them.
+    final blocked = canAct && stamp.blocksDecision;
+    final disabled = widget.isActing || blocked;
 
     return Visibility(
       visible: canAct,
@@ -1781,75 +1825,89 @@ class _ActionBarState extends State<_ActionBar> {
             border: Border(top: BorderSide(color: AppColors.border)),
             boxShadow: AppColors.shActionBar,
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              // Reject button
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.rejected,
-                      side: const BorderSide(
-                        color: AppColors.rejected,
-                        width: 1.5,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppColors.rMd),
-                      ),
-                    ),
-                    onPressed: widget.isActing
-                        ? null
-                        : () => _promptForNote(
-                              context,
-                              title: 'تأكيد الرفض',
-                              confirmLabel: 'رفض',
-                              confirmColor: AppColors.rejected,
-                              isNoteRequired: true,
-                              onConfirm: widget.onReject,
-                            ),
-                    icon: const Icon(Icons.close, size: 18),
-                    label: const Text('رفض'),
-                  ),
+              if (blocked) ...[
+                _StampBlockedNotice(
+                  message: stamp.message,
+                  requesting: _requesting,
+                  requested: _requested,
+                  onRequest: _sendStampRequest,
                 ),
-              ),
-              const SizedBox(width: 10),
-              // Approve button
-              Expanded(
-                child: SizedBox(
-                  height: 48,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.approved,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppColors.rMd),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  // Reject button
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.rejected,
+                          side: const BorderSide(
+                            color: AppColors.rejected,
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppColors.rMd),
+                          ),
+                        ),
+                        onPressed: disabled
+                            ? null
+                            : () => _promptForNote(
+                                  context,
+                                  title: 'تأكيد الرفض',
+                                  confirmLabel: 'رفض',
+                                  confirmColor: AppColors.rejected,
+                                  isNoteRequired: true,
+                                  onConfirm: widget.onReject,
+                                ),
+                        icon: const Icon(Icons.close, size: 18),
+                        label: const Text('رفض'),
                       ),
-                      elevation: 0,
                     ),
-                    onPressed: widget.isActing
-                        ? null
-                        : () => _promptForNote(
-                              context,
-                              title: 'تأكيد الاعتماد',
-                              confirmLabel: 'اعتماد',
-                              confirmColor: AppColors.approved,
-                              isNoteRequired: false,
-                              onConfirm: widget.onApprove,
-                            ),
-                    icon: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: widget.isActing
-                          ? const CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: AppColors.textOnDark,
-                            )
-                          : const Icon(Icons.check, size: 18),
-                    ),
-                    label: const Text('اعتماد'),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  // Approve button
+                  Expanded(
+                    child: SizedBox(
+                      height: 48,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.approved,
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(AppColors.rMd),
+                          ),
+                          elevation: 0,
+                        ),
+                        onPressed: disabled
+                            ? null
+                            : () => _promptForNote(
+                                  context,
+                                  title: 'تأكيد الاعتماد',
+                                  confirmLabel: 'اعتماد',
+                                  confirmColor: AppColors.approved,
+                                  isNoteRequired: false,
+                                  onConfirm: widget.onApprove,
+                                ),
+                        icon: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: widget.isActing
+                              ? const CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppColors.textOnDark,
+                                )
+                              : const Icon(Icons.check, size: 18),
+                        ),
+                        label: const Text('اعتماد'),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -1878,6 +1936,80 @@ class _ActionBarState extends State<_ActionBar> {
 
     if (note == null) return;
     await onConfirm(note.isEmpty ? null : note);
+  }
+}
+
+/// Why the approver cannot decide yet, with the way out: ask the system
+/// administration to add the unit's official stamp.
+class _StampBlockedNotice extends StatelessWidget {
+  const _StampBlockedNotice({
+    required this.message,
+    required this.requesting,
+    required this.requested,
+    required this.onRequest,
+  });
+
+  final String message;
+  final bool requesting;
+  final bool requested;
+  final VoidCallback onRequest;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.rejectedBg,
+        borderRadius: BorderRadius.circular(AppColors.rMd),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.error_outline,
+                  size: 18, color: AppColors.rejected),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    height: 1.6,
+                    color: AppColors.rejected,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.rejected,
+                side: const BorderSide(color: AppColors.rejected),
+                visualDensity: VisualDensity.compact,
+              ),
+              onPressed: requesting || requested ? null : onRequest,
+              icon: requesting
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(requested ? Icons.check : Icons.support_agent,
+                      size: 16),
+              label: Text(requested
+                  ? 'تم إرسال الطلب'
+                  : 'التواصل مع إدارة النظام لطلب إضافة الختم'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
