@@ -224,6 +224,16 @@ class _AppBarSection extends StatelessWidget {
                           onTap: () => context.push('/attendance'),
                         ),
                       ],
+                      // «فريقي», for whoever is the designated manager of a
+                      // unit: the people who report to them directly.
+                      if (user != null && user.isDesignatedUnitManager) ...[
+                        const SizedBox(width: 8),
+                        _HeaderIconBtn(
+                          key: const Key('open-my-team'),
+                          icon: Icons.groups_outlined,
+                          onTap: () => context.push('/team'),
+                        ),
+                      ],
 
                       const Spacer(),
 
@@ -297,7 +307,7 @@ class _AppBarSection extends StatelessWidget {
 }
 
 class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({required this.icon, required this.onTap});
+  const _HeaderIconBtn({required this.icon, required this.onTap, super.key});
   final IconData icon;
   final VoidCallback onTap;
 

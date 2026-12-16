@@ -215,6 +215,20 @@ class AttendanceScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       const DirectManagerCard(),
                     ],
+                    if (user?.isDesignatedUnitManager == true) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('open-my-team'),
+                        onPressed: () => context.push('/team'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.border),
+                          minimumSize: const Size.fromHeight(46),
+                        ),
+                        icon: const Icon(Icons.groups_outlined, size: 18),
+                        label: const Text('فريقي'),
+                      ),
+                    ],
                     AttendanceManagerActions(
                       user: user,
                       onRequest: () => context.push('/attendance/leave/new'),
