@@ -8,6 +8,8 @@ import '../../features/app_update/presentation/app_update_providers.dart';
 import '../../features/app_update/presentation/update_required_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_history_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_screen.dart';
+import '../../features/attendance/presentation/screens/justification_form_screen.dart';
+import '../../features/attendance/presentation/screens/my_justifications_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_detail_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_form_screen.dart';
 import '../../features/attendance/presentation/screens/leave_screen.dart';
@@ -166,6 +168,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                         : DateTime(parsed.year, parsed.month, parsed.day),
                   );
                 },
+              ),
+              // «إرسال تبرير» for a refused attempt, and «تبريراتي».
+              GoRoute(
+                path: 'justify/:attemptId',
+                builder: (context, state) {
+                  final id =
+                      int.tryParse(state.pathParameters['attemptId'] ?? '');
+                  if (id == null) return const _NotFoundScreen();
+                  return JustificationFormScreen(attemptId: id);
+                },
+              ),
+              GoRoute(
+                path: 'justifications',
+                builder: (_, __) => const MyJustificationsScreen(),
               ),
               GoRoute(
                 path: 'leave',

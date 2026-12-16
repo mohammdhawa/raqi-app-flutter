@@ -27,6 +27,7 @@ class AttendanceCaptureDraft {
     required this.latitude,
     required this.longitude,
     required this.cameraOpenedAt,
+    this.online = false,
   });
 
   /// Unique per capture; also stamped on the queue row it produces, which is
@@ -43,6 +44,13 @@ class AttendanceCaptureDraft {
   /// doesn't use up [attendanceCaptureDraftTtl] before the photo is taken.
   final DateTime cameraOpenedAt;
 
+  /// A live geographic-attendance capture: its result was to be submitted
+  /// straight to the server, judged against a fresh location reading. Such a
+  /// capture is never completed from the offline queue — the reading would be
+  /// stale and the time no longer the server's — so recovery asks the
+  /// employee to retry instead.
+  final bool online;
+
   factory AttendanceCaptureDraft.fromMap(Map<String, dynamic> map) =>
       AttendanceCaptureDraft(
         operationId: map['operation_id'] as String,
@@ -51,6 +59,7 @@ class AttendanceCaptureDraft {
         latitude: (map['latitude'] as num).toDouble(),
         longitude: (map['longitude'] as num).toDouble(),
         cameraOpenedAt: DateTime.parse(map['camera_opened_at'] as String),
+        online: (map['online'] as int? ?? 0) == 1,
       );
 
   Map<String, dynamic> toMap() => {
@@ -60,6 +69,7 @@ class AttendanceCaptureDraft {
         'latitude': latitude,
         'longitude': longitude,
         'camera_opened_at': cameraOpenedAt.toIso8601String(),
+        'online': online ? 1 : 0,
       };
 }
 
@@ -152,6 +162,9 @@ CaptureRecoveryDecision decideCaptureRecovery({
         : CaptureRecoveryStale(draft);
   }
   if (recoveredPhoto == null) return CaptureRecoveryIncomplete(draft);
+  // A live capture cannot be finished later: it needed the server to judge a
+  // fresh reading at the moment of the attempt.
+  if (draft.online) return CaptureRecoveryIncomplete(draft);
 
   // The file time is only an estimate, so it is clamped to what is known for
   // certain: the photo came back after the camera opened and before now.

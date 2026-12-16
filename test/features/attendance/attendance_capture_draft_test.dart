@@ -188,6 +188,7 @@ void main() {
   group('AttendanceCaptureDraft', () {
     test('round-trips through its storage map', () {
       final restored = AttendanceCaptureDraft.fromMap(draft().toMap());
+      expect(restored.online, isFalse);
 
       expect(restored.operationId, 'op-1');
       expect(restored.userId, 7);
@@ -195,6 +196,42 @@ void main() {
       expect(restored.latitude, 33.5);
       expect(restored.longitude, 36.3);
       expect(restored.cameraOpenedAt, openedAt);
+    });
+
+    test('a live (geographic) draft keeps its flag; old rows read as offline',
+        () {
+      final live = AttendanceCaptureDraft(
+        operationId: 'op-live',
+        userId: 7,
+        type: AttendanceType.checkIn,
+        latitude: 36.2,
+        longitude: 37.13,
+        cameraOpenedAt: openedAt,
+        online: true,
+      );
+      expect(AttendanceCaptureDraft.fromMap(live.toMap()).online, isTrue);
+
+      // A row written before the column existed has no `online` key.
+      final legacyRow = Map<String, dynamic>.of(draft().toMap())
+        ..remove('online');
+      expect(AttendanceCaptureDraft.fromMap(legacyRow).online, isFalse);
+    });
+
+    test('a live draft with a fresh photo is never queued — retry instead', () {
+      final live = AttendanceCaptureDraft(
+        operationId: 'op-live',
+        userId: 7,
+        type: AttendanceType.checkIn,
+        latitude: 36.2,
+        longitude: 37.13,
+        cameraOpenedAt: openedAt,
+        online: true,
+      );
+      expect(decide(draft: live, image: '/cache/a.jpg'),
+          isA<CaptureRecoveryIncomplete>());
+      // An abandoned one stays silent, like any stale draft.
+      expect(decide(draft: live, elapsed: const Duration(hours: 2)),
+          isA<CaptureRecoveryStale>());
     });
 
     test('operation ids do not repeat across captures', () {

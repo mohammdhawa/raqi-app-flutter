@@ -68,25 +68,68 @@ class AttendanceScreen extends ConsumerWidget {
     final ok = await notifier.checkInOrOut(nextType);
     if (!context.mounted) return;
 
+    final result = ref.read(attendanceControllerProvider);
     if (ok) {
       messenger.showSnackBar(
         SnackBar(
           backgroundColor: AppColors.approved,
           content: Text(
-            nextType == AttendanceType.checkIn
-                ? 'تم تسجيل الحضور — جارٍ المزامنة في الخلفية.'
-                : 'تم تسجيل الانصراف — جارٍ المزامنة في الخلفية.',
+            result.captureSuccess ??
+                (nextType == AttendanceType.checkIn
+                    ? 'تم تسجيل الحضور — جارٍ المزامنة في الخلفية.'
+                    : 'تم تسجيل الانصراف — جارٍ المزامنة في الخلفية.'),
           ),
         ),
       );
-    } else {
-      final error = ref.read(attendanceControllerProvider).captureError;
-      if (error != null) {
-        messenger.showSnackBar(
-          SnackBar(backgroundColor: AppColors.rejected, content: Text(error)),
-        );
-        notifier.clearCaptureError();
-      }
+      notifier.clearCaptureError();
+      return;
+    }
+
+    final refusal = result.attemptRefusal;
+    final justifiableId = result.justifiableAttemptId;
+    final error = result.captureError;
+    notifier.clearCaptureError();
+    if (refusal != null) {
+      // The server looked at the attempt and did not record it. A dialog,
+      // not a SnackBar: the reason (outside the work location, location
+      // unverified, an attendance rule) needs reading, and must not vanish.
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            icon: const Icon(Icons.location_off_outlined,
+                color: AppColors.rejected),
+            title: Text(nextType == AttendanceType.checkIn
+                ? 'لم يُسجَّل الحضور'
+                : 'لم يُسجَّل الانصراف'),
+            content: Text(justifiableId == null
+                ? refusal
+                : '$refusal\n\nإن كان لديك سبب مقبول (مهمة رسمية، زيارة '
+                    'ميدانية، مشكلة في تحديد الموقع…) يمكنك إرسال تبرير '
+                    'تراجعه الموارد البشرية.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('حسناً'),
+              ),
+              if (justifiableId != null)
+                FilledButton(
+                  key: const Key('refusal-justify-button'),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/attendance/justify/$justifiableId');
+                  },
+                  child: const Text('إرسال تبرير'),
+                ),
+            ],
+          ),
+        ),
+      );
+    } else if (error != null) {
+      messenger.showSnackBar(
+        SnackBar(backgroundColor: AppColors.rejected, content: Text(error)),
+      );
     }
   }
 
@@ -208,6 +251,13 @@ class AttendanceScreen extends ConsumerWidget {
                       disabledReason: disabledReason,
                       onTap: () => _handleTap(context, ref, nextType),
                     ),
+                    if (controllerState.attendanceContext.onlineOnly) ...[
+                      const SizedBox(height: 14),
+                      _LiveAttendanceNote(
+                        workLocationName:
+                            controllerState.attendanceContext.workLocationName,
+                      ),
+                    ],
                     if (pendingCount > 0) ...[
                       const SizedBox(height: 14),
                       _PendingBanner(count: pendingCount),
@@ -628,6 +678,63 @@ class _CheckInOutButton extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════
 //  PENDING-SYNC BANNER
 // ═══════════════════════════════════════════════════════════════════════
+
+/// Shown while geographic attendance is on: where the employee is expected,
+/// and that a check-in is now live (server time, needs a connection) rather
+/// than queued.
+class _LiveAttendanceNote extends StatelessWidget {
+  const _LiveAttendanceNote({required this.workLocationName});
+  final String? workLocationName;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = workLocationName;
+    return Container(
+      key: const Key('live-attendance-note'),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.place_outlined, size: 20, color: AppColors.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (place != null)
+                  Text('مكان عملك: $place', style: AppTheme.title()),
+                const SizedBox(height: 2),
+                Text(
+                  'يُسجَّل الحضور بوقت الخادم مع موقعك لحظة التسجيل فقط، '
+                  'ويتطلب اتصالاً بالإنترنت.',
+                  style: AppTheme.body(color: AppColors.text2),
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('my-justifications-link'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: () => context.push('/attendance/justifications'),
+                    icon: const Icon(Icons.fact_check_outlined, size: 18),
+                    label: const Text('تبريراتي'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _PendingBanner extends ConsumerWidget {
   const _PendingBanner({required this.count});

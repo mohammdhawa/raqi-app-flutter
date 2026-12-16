@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:doc_approval/core/errors/api_failure.dart';
 import 'package:doc_approval/features/attendance/data/attendance_local_db.dart';
 import 'package:doc_approval/features/attendance/data/attendance_repository.dart';
 import 'package:doc_approval/features/attendance/domain/attendance_record.dart';
@@ -54,11 +55,16 @@ class _FakeAttendanceRepository extends Fake implements AttendanceRepository {
   AttendanceSyncResult result =
       const AttendanceSyncResult(succeeded: [], failed: []);
 
+  /// When set, the whole request fails with it instead of returning [result].
+  ApiFailure? failure;
+
   @override
   Future<AttendanceSyncResult> sync(
     List<PendingAttendanceRecord> entries,
   ) async {
     syncCalls.add(List.of(entries));
+    final f = failure;
+    if (f != null) throw f;
     return result;
   }
 }
@@ -182,6 +188,43 @@ void main() {
 
       expect(h.repo.syncCalls, hasLength(2));
       expect(h.repo.syncCalls.last.single.id, 1);
+    });
+
+    test(
+        'saved records refused once geo attendance is enforced (426) say why '
+        'and ask for a live check-in', () async {
+      final dir = tempDir('selfies');
+      final h = harness([
+        pending(id: 1, path: selfieFile(dir, 'a.jpg').path),
+        pending(id: 2, path: selfieFile(dir, 'b.jpg').path),
+      ]);
+      h.repo.failure = ApiFailure(
+        code: ApiErrorCode.unknown,
+        message: 'يرجى تحديث التطبيق لتسجيل الحضور.',
+        statusCode: 426,
+      );
+
+      await h.container.read(attendanceSyncServiceProvider).syncPending();
+
+      for (final id in [1, 2]) {
+        expect(h.db.statuses[id], AttendanceSyncStatus.failed);
+        expect(h.db.errors[id], AttendanceSyncService.geoEnforcedSyncMessage);
+      }
+    });
+
+    test('other whole-request rejections keep the generic message', () async {
+      final dir = tempDir('selfies');
+      final h = harness([pending(id: 1, path: selfieFile(dir, 'a.jpg').path)]);
+      h.repo.failure = ApiFailure(
+        code: ApiErrorCode.validationFailed,
+        message: 'invalid',
+        statusCode: 422,
+      );
+
+      await h.container.read(attendanceSyncServiceProvider).syncPending();
+
+      expect(h.db.statuses[1], AttendanceSyncStatus.failed);
+      expect(h.db.errors[1], startsWith('تعذّرت المزامنة: رفض الخادم'));
     });
 
     test('a business-rule rejection is terminal and dismissible', () async {

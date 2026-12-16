@@ -125,13 +125,13 @@ class AttendanceSyncService {
           // otherwise wedge the queue forever with no retry and no dismissible
           // tile. Surface the batch as dismissible failures instead. Auth
           // failures are excluded (_isRecoverable) — those clear on re-login.
+          final reason = e.statusCode == 426
+              ? geoEnforcedSyncMessage
+              : 'تعذّرت المزامنة: رفض الخادم هذه السجلات. '
+                  'يرجى المحاولة مجدداً أو حذفها.';
           for (final entry in sendable) {
             if (entry.id == null) continue;
-            await queue.markFailed(
-              entry.id!,
-              'تعذّرت المزامنة: رفض الخادم هذه السجلات. '
-              'يرجى المحاولة مجدداً أو حذفها.',
-            );
+            await queue.markFailed(entry.id!, reason);
           }
         }
         return;
@@ -216,6 +216,16 @@ class AttendanceSyncService {
       // Best-effort — a failed sweep must never disrupt startup.
     }
   }
+
+  /// Shown on records saved offline that reached the server after geographic
+  /// attendance became mandatory: the server then refuses `/attendance/sync`
+  /// (HTTP 426), because a saved record carries the device's time and no
+  /// verifiable location. Retrying never helps — the employee has to record
+  /// again, live, from the attendance screen.
+  @visibleForTesting
+  static const geoEnforcedSyncMessage =
+      'لم يُقبل هذا التسجيل المحفوظ: أصبح التحقق من الموقع إلزامياً ولا تُقبل '
+      'التسجيلات المحفوظة دون اتصال. سجّل مجدداً من شاشة الحضور.';
 
   bool _isTransient(ApiFailure failure) {
     final status = failure.statusCode;

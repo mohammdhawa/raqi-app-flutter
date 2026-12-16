@@ -23,7 +23,8 @@ class AttendanceLocalDb {
       type TEXT NOT NULL,
       latitude REAL NOT NULL,
       longitude REAL NOT NULL,
-      camera_opened_at TEXT NOT NULL
+      camera_opened_at TEXT NOT NULL,
+      online INTEGER NOT NULL DEFAULT 0
     )
   ''';
 
@@ -47,7 +48,7 @@ class AttendanceLocalDb {
     final dbPath = await getDatabasesPath();
     final db = await openDatabase(
       '$dbPath/attendance_queue.db',
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE $_table (
@@ -87,6 +88,13 @@ class AttendanceLocalDb {
           await db.execute('ALTER TABLE $_table ADD COLUMN operation_id TEXT');
           await db.execute(_createOperationIndex);
           await db.execute(_createDraftTable);
+        }
+        // v4 → v5: live (geographic) capture drafts. A device upgrading from
+        // before v4 just created the draft table above, column included.
+        if (oldVersion == 4) {
+          await db.execute(
+            'ALTER TABLE $_draftTable ADD COLUMN online INTEGER NOT NULL DEFAULT 0',
+          );
         }
       },
     );
