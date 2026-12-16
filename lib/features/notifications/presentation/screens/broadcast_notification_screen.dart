@@ -82,6 +82,8 @@ class _BroadcastNotificationScreenState
   PreferredSizeWidget _buildAppBar(BuildContext context) {
     return AppBar(
       backgroundColor: AppColors.bg,
+      // Light bar: hairline, not the bronze base (that is for dark blocks).
+      shape: const Border(bottom: BorderSide(color: AppColors.border)),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
@@ -241,7 +243,7 @@ class _BroadcastChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: AppColors.accentSoft,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: const Text(
         'تعميم',

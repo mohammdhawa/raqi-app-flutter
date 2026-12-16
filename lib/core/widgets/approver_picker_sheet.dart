@@ -75,7 +75,7 @@ class ApproverPickerSheet<T> extends StatefulWidget {
       builder: (_) => Container(
         decoration: const BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
           boxShadow: [
             BoxShadow(
               color: Color(0x33000000),
@@ -228,7 +228,7 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
                   height: 30,
                   decoration: BoxDecoration(
                     color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                   child: const Icon(Icons.close,
                       size: 18, color: AppColors.text2),
@@ -252,7 +252,7 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
             height: 44,
             decoration: BoxDecoration(
               color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: TextField(
               controller: _searchController,
@@ -334,7 +334,7 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: AppColors.accentTint,
-                        borderRadius: BorderRadius.circular(AppColors.pill),
+                        borderRadius: BorderRadius.circular(AppColors.rSm),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -466,8 +466,8 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
           padding: const EdgeInsets.all(12),
           margin: const EdgeInsets.only(bottom: 2),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0x0D224167) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: isSelected ? const Color(0x0D1D5446) : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
           ),
           child: Row(
             children: [
@@ -476,7 +476,7 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
                 height: 22,
                 decoration: BoxDecoration(
                   color: isSelected ? AppColors.primary : Colors.white,
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(2),
                   border: Border.all(
                     color:
                         isSelected ? AppColors.primary : AppColors.borderStrong,

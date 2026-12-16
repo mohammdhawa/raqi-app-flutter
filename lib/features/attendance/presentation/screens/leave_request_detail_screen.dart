@@ -650,7 +650,7 @@ class _LeaveApprovalStepRow extends StatelessWidget {
                             horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
                           color: background,
-                          borderRadius: BorderRadius.circular(AppColors.pill),
+                          borderRadius: BorderRadius.circular(AppColors.rSm),
                         ),
                         child: Text(
                           step.status.arabicLabel,

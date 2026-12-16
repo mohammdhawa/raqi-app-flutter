@@ -38,7 +38,7 @@ class SyncStatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

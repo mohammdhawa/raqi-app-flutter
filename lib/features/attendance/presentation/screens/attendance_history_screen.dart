@@ -94,6 +94,8 @@ class _AttendanceHistoryScreenState
         backgroundColor: AppColors.bg,
         appBar: AppBar(
           backgroundColor: AppColors.bg,
+          // Light bar: hairline, not the bronze base (that is for dark blocks).
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: true,
@@ -278,7 +280,7 @@ class _FilterButton extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(Icons.tune, color: AppColors.text2, size: 20),
           ),
@@ -322,7 +324,7 @@ class _RejectedFilterChip extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
               color: selected ? AppColors.rejected : AppColors.surface,
-              borderRadius: BorderRadius.circular(AppColors.pill),
+              borderRadius: BorderRadius.circular(AppColors.rSm),
               border: Border.all(
                 color: selected ? AppColors.rejected : AppColors.border,
               ),

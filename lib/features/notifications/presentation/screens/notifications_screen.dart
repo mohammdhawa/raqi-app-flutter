@@ -82,6 +82,8 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   ) {
     return AppBar(
       backgroundColor: AppColors.bg,
+      // Light bar: hairline, not the bronze base (that is for dark blocks).
+      shape: const Border(bottom: BorderSide(color: AppColors.border)),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       centerTitle: true,
@@ -495,7 +497,7 @@ class _NotificationCard extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: isUnread ? const Color(0xFFF9FBFF) : AppColors.bg,
+        color: isUnread ? const Color(0xFFFFFFFF) : AppColors.bg,
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -693,7 +695,7 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Text(
         label,

@@ -1,7 +1,7 @@
 name: doc_approval
 description: Document Approval Workflow mobile app.
 publish_to: "none"
-version: 1.0.9+10
+version: 1.1.4+14
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -32,8 +32,7 @@ dependencies:
   flutter_secure_storage: ^9.2.2
   shared_preferences: ^2.2.3
 
-  # UI / Fonts
-  google_fonts: ^6.2.1
+  # UI
   cached_network_image: ^3.3.1
   # The disk store behind cached_network_image. Already pulled in
   # transitively; declared directly because the app clears it itself when a
@@ -52,12 +51,14 @@ dependencies:
   freezed_annotation: ^2.4.1
   json_annotation: ^4.9.0
   package_info_plus: ^9.0.1
+  url_launcher: ^6.3.1
 
   syncfusion_flutter_pdfviewer: 33.2.5
   geolocator: ^14.0.2
   image_picker: ^1.2.2
   connectivity_plus: ^7.1.1
   sqflite: ^2.4.2+1
+  device_info_plus: ^12.4.0
 
 dev_dependencies:
   flutter_test:
@@ -71,6 +72,41 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo-full-trans.png
-    - assets/logo-symbol-gold.png
-  # Cairo is loaded via google_fonts package — no font assets needed.
+    - assets/sunaa-lockup.png
+    - assets/sunaa-mark.png
+    - assets/sunaa-mark-on-dark.png
+
+  # Brand fonts (SARH master brand guidelines, pp. 35-37), bundled so text
+  # looks right from the first launch, offline included. All three are under
+  # the SIL Open Font License; the licence and copyright travel inside each
+  # file's metadata, which the OFL accepts. Qomra Arabic, the brand's display
+  # face, is deliberately left out: it is a commercial font and needs an app
+  # licence before it can ship.
+  fonts:
+    # Arabic text — the whole interface.
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo/Cairo-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Cairo/Cairo-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Cairo/Cairo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo/Cairo-Bold.ttf
+          weight: 700
+    # Numbers — codes, counters, balances.
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins/Poppins-Bold.ttf
+          weight: 700
+    # English-only text. A variable font: set weight with
+    # FontVariation('wght', …), which AppTheme.latin() does.
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter/Inter-Variable.ttf

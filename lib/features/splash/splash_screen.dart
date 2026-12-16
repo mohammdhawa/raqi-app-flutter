@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/app_info_provider.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../app_update/domain/app_release.dart';
+import '../app_update/presentation/app_update_providers.dart';
 import '../auth/presentation/providers/auth_controller.dart';
 
 /// Branded splash screen shown while Firebase initialises and auth resolves.
@@ -61,13 +64,26 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       authReady.complete();
     }
 
-    await Future.wait([minDelay, authReady.future]);
+    // The update check runs alongside auth. It is capped so a slow or
+    // unreachable server delays the splash by at most a couple of seconds;
+    // if it lands later, the router still reacts to it.
+    final updateCheck = ref
+        .read(appUpdateStatusProvider.future)
+        .timeout(const Duration(seconds: 3), onTimeout: () => const AppUpToDate());
+
+    await Future.wait([minDelay, authReady.future, updateCheck]);
     sub.close();
 
     if (!mounted) return;
 
     final authState = ref.read(authControllerProvider);
-    final route = authState is AuthAuthenticated ? '/' : '/login';
+    final updateRequired =
+        ref.read(appUpdateStatusProvider).valueOrNull is AppUpdateRequired;
+    final route = updateRequired
+        ? '/update-required'
+        : authState is AuthAuthenticated
+            ? '/'
+            : '/login';
     ref.read(routerProvider).go(route);
   }
 
@@ -96,7 +112,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                   center: Alignment(0.0, -0.4),
                   radius: 0.55,
                   colors: [
-                    Color(0x12C8A36B), // rgba(200,163,107, ~0.07)
+                    Color(0x12857245), // rgba(200,163,107, ~0.07)
                     Colors.transparent,
                   ],
                 ),
@@ -110,10 +126,10 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo — 65 % of screen width
+                // Logo — vertical lockup, 42 % of screen width
                 Image.asset(
-                  'assets/logo-full-trans.png',
-                  width: screenWidth * 0.65,
+                  'assets/sunaa-lockup.png',
+                  width: screenWidth * 0.42,
                   fit: BoxFit.contain,
                 ),
 
@@ -128,7 +144,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                 const Text(
                   'سير اعتماد المستندات',
                   style: TextStyle(
-                    fontFamily: 'Cairo',
                     fontWeight: FontWeight.w600,
                     fontSize: 16,
                     color: AppColors.text2,
@@ -172,9 +187,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             child: Text(
               'v $version · 2025',
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 10,
+              style: AppTheme.latin(
+                size: 10,
                 color: AppColors.text3,
                 letterSpacing: 2,
               ),

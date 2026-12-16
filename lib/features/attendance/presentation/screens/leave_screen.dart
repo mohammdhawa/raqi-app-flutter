@@ -122,7 +122,7 @@ class _Header extends StatelessWidget {
                     height: 36,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Icon(Icons.chevron_right,
                         color: Colors.white, size: 24),
@@ -274,7 +274,7 @@ class _Chip extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           decoration: BoxDecoration(
             color: isSelected ? AppColors.primary : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppColors.pill),
+            borderRadius: BorderRadius.circular(AppColors.rSm),
             border: Border.all(
               color: isSelected ? AppColors.primary : AppColors.border,
             ),
@@ -283,7 +283,6 @@ class _Chip extends StatelessWidget {
             label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Cairo',
               fontSize: 13,
               fontWeight: FontWeight.w700,
               height: 1.2,
@@ -369,7 +368,7 @@ class _EmptyBody extends StatelessWidget {
             height: 72,
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(Icons.beach_access_outlined,
                 size: 34, color: AppColors.text3),
