@@ -55,6 +55,18 @@ class _LeaveRequestFormScreenState
   Map<String, List<String>>? _fieldErrors;
 
   @override
+  void initState() {
+    super.initState();
+    // The direct manager is the default chain: the first and last approver.
+    // The employee can still change it; the server applies the same default
+    // to a request that names nobody.
+    final manager = ref.read(currentUserProvider)?.directManager;
+    if (manager != null && manager.canApproveLeave) {
+      _approvers.add(LeaveManager(id: manager.id, name: manager.name));
+    }
+  }
+
+  @override
   void dispose() {
     _reasonController.dispose();
     super.dispose();
