@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_info_provider.dart';
 
-// TODO: Replace with your actual import path
-// import 'package:your_app/theme/app_colors.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../app_update/domain/app_release.dart';
+import '../app_update/presentation/app_update_providers.dart';
+import '../app_update/presentation/update_required_screen.dart'
+    show openDownloadPageOrShowLink;
 
 /// ──────────────────────────────────────────────────────────────────────────────
 /// About Screen — SESSION 8
@@ -13,15 +18,15 @@ class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
   // ── Constants ──────────────────────────────────────────────────────────────
-  static const Color _primary = Color(0xFF224167);
-  static const Color _primary700 = Color(0xFF1A3554);
-  static const Color _accent = Color(0xFFC8A36B);
-  static const Color _surface = Color(0xFFF6F7FB);
-  static const Color _border = Color(0xFFE4E6EE);
-  static const Color _text = Color(0xFF1B2A41);
-  static const Color _text2 = Color(0xFF6B7591);
-  static const Color _text3 = Color(0xFF9099AD);
-  static const Color _white = Color(0xFFFFFFFF);
+  static const Color _primary = AppColors.primary;
+  static const Color _primary700 = AppColors.primary700;
+  static const Color _accent = AppColors.accent;
+  static const Color _surface = AppColors.surface;
+  static const Color _border = AppColors.border;
+  static const Color _text = AppColors.text;
+  static const Color _text2 = AppColors.text2;
+  static const Color _text3 = AppColors.text3;
+  static const Color _white = AppColors.white;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,6 +45,10 @@ class AboutScreen extends ConsumerWidget {
                     _buildCompanySection(context),
                     const SizedBox(height: 22),
                     _buildInfoTiles(),
+                    const SizedBox(height: 22),
+                    const _UpdateCheckCard(),
+                    const SizedBox(height: 10),
+                    const _DevicesEntry(),
                     const SizedBox(height: 24),
                     _buildVersionLegal(ref.watch(appVersionProvider)),
                     const SizedBox(height: 24),
@@ -80,7 +89,7 @@ class AboutScreen extends ConsumerWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: _white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Icon(Icons.arrow_forward_ios, color: _white, size: 16),
             ),
@@ -93,7 +102,6 @@ class AboutScreen extends ConsumerWidget {
               const Text(
                 'من نحن',
                 style: TextStyle(
-                  fontFamily: 'Cairo',
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                   color: _white,
@@ -102,7 +110,6 @@ class AboutScreen extends ConsumerWidget {
               Text(
                 'الإصدار $version',
                 style: TextStyle(
-                  fontFamily: 'Cairo',
                   fontSize: 11,
                   fontWeight: FontWeight.w400,
                   color: _white.withValues(alpha: 0.78),
@@ -126,32 +133,83 @@ class AboutScreen extends ConsumerWidget {
         children: [
           // Logo
           Image.asset(
-            'assets/logo-full-trans.png',
-            width: MediaQuery.of(context).size.width * 0.55,
+            'assets/sunaa-lockup.png',
+            width: MediaQuery.of(context).size.width * 0.38,
           ),
           const SizedBox(height: 14),
           // Gold rule
           Container(width: 40, height: 2, color: _accent),
           const SizedBox(height: 12),
-          // Mission text
+          // Company name, as the brand writes it: Arabic | Latin.
+          Text.rich(
+            TextSpan(
+              children: [
+                const TextSpan(
+                  text: 'صُنع للإنشاءات',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _text,
+                  ),
+                ),
+                const TextSpan(
+                  text: '  |  ',
+                  style: TextStyle(fontSize: 14, color: _accent),
+                ),
+                TextSpan(
+                  text: 'SUNAA CONSTRUCTION',
+                  style: AppTheme.latin(
+                    size: 12,
+                    weight: FontWeight.w600,
+                    color: _text,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          // About the company
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 300),
-            child: const Text(
-              'شركة الراقـي للإنشاءات هي شركة متخصصة في الإنشاءات والمقاولات، تأسست عام 2020 في إدلب ثم انتقلت إلى حلب بعد التحرير. تميزت منذ انطلاقها بتقديم خدمات عالية الجودة قائمة على الثقة والمصداقية، تحت شعار: «نبني الثقة قبل الحجر».\n\nتسعى الشركة إلى التوسع في مختلف المدن السورية للمساهمة في إعادة الإعمار والتنمية العمرانية.\n\nنُمكِّن المؤسسات من إدارة سير اعتماد المستندات بكفاءة وشفافية، عبر منظومة رقمية تحترم تسلسل المسؤوليات وتضمن خصوصية البيانات في كل خطوة من خطوات القرار.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 13,
-                fontWeight: FontWeight.w400,
-                color: _text2,
-                height: 1.8,
-              ),
+            constraints: const BoxConstraints(maxWidth: 340),
+            child: Column(
+              children: [
+                for (final paragraph in _aboutCompany)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      paragraph,
+                      textAlign: TextAlign.justify,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: _text2,
+                        height: 1.8,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  /// The company profile, as SUNAA supplied it.
+  static const _aboutCompany = [
+    'تُعدّ شركة صُنع للإنشاءات إحدى الشركات التابعة لصرح القابضة، والمتخصصة في '
+        'قطاع الإنشاءات والمقاولات وتنفيذ المشاريع الهندسية وأعمال البنية التحتية، '
+        'حيث تعمل ضمن رؤية مؤسسية تهدف إلى تطوير القطاع العمراني والمساهمة في بناء '
+        'بيئة عمرانية متكاملة ومستدامة.',
+    'تستند الشركة في أعمالها إلى الخبرات الهندسية والفنية، وتعتمد منهجيات عمل '
+        'منظمة تشمل مختلف مراحل تنفيذ المشاريع، بدءًا من التخطيط والتحضير وصولًا إلى '
+        'التنفيذ، وفق المتطلبات الفنية والهندسية المعتمدة.',
+    'وتسعى صُنع للإنشاءات، ضمن منظومة شركات صرح القابضة، إلى توسيع نطاق أعمالها '
+        'والمشاركة في المشاريع التنموية والاستثمارية، بما يسهم في دعم جهود إعادة '
+        'الإعمار وتطوير البنية التحتية في مختلف المناطق السورية.',
+  ];
 
   // ── 2. Info Tiles ──────────────────────────────────────────────────────────
   Widget _buildInfoTiles() {
@@ -175,7 +233,7 @@ class AboutScreen extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
       decoration: BoxDecoration(
         color: _surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -186,7 +244,7 @@ class AboutScreen extends ConsumerWidget {
             height: 40,
             decoration: BoxDecoration(
               color: _white,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(color: _border, width: 1),
             ),
             child: Icon(data.icon, size: 20, color: _primary),
@@ -198,7 +256,6 @@ class AboutScreen extends ConsumerWidget {
             data.label,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Cairo',
               fontSize: 11,
               fontWeight: FontWeight.w700,
               color: _text,
@@ -209,7 +266,6 @@ class AboutScreen extends ConsumerWidget {
             data.subtitle,
             textAlign: TextAlign.center,
             style: const TextStyle(
-              fontFamily: 'Cairo',
               fontSize: 10,
               fontWeight: FontWeight.w400,
               color: _text2,
@@ -230,7 +286,6 @@ class AboutScreen extends ConsumerWidget {
           'الإصدار $version',
           textAlign: TextAlign.center,
           style: const TextStyle(
-            fontFamily: 'Cairo',
             fontSize: 11,
             fontWeight: FontWeight.w400,
             color: _text2,
@@ -238,16 +293,119 @@ class AboutScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 4),
         const Text(
-          'جميع الحقوق محفوظة © 2026 · شركة الراقي',
+          'جميع الحقوق محفوظة © 2026 · صُنع للإنشاءات',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontFamily: 'Cairo',
             fontSize: 10,
             fontWeight: FontWeight.w400,
             color: _text3,
           ),
         ),
       ],
+    );
+  }
+}
+
+// ── Update check ─────────────────────────────────────────────────────────────
+class _UpdateCheckCard extends ConsumerWidget {
+  const _UpdateCheckCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(appUpdateStatusProvider);
+    final checking = async.isLoading;
+    final status = async.valueOrNull;
+
+    final (String label, IconData icon, Color color, AppRelease? release) =
+        switch (status) {
+      AppUpdateRequired(:final release) =>
+        ('يلزم التحديث إلى ${release.latestVersion}', Icons.error_outline,
+            AppColors.rejected, release),
+      AppUpdateAvailable(:final release) =>
+        ('إصدار جديد متاح: ${release.latestVersion}',
+            Icons.system_update_alt_rounded, AppColors.accent, release),
+      _ => ('لديك أحدث إصدار متاح', Icons.check_circle_outline,
+          AppColors.approved, null),
+    };
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(checking ? Icons.sync : icon, size: 20, color: color),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  checking ? 'جارٍ التحقق من التحديثات…' : label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (release != null && !checking)
+            FilledButton.icon(
+              icon: const Icon(Icons.system_update_alt_rounded, size: 18),
+              label: const Text('تنزيل التحديث'),
+              onPressed: () =>
+                  openDownloadPageOrShowLink(context, release.downloadPageUrl),
+            )
+          else
+            OutlinedButton.icon(
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text('التحقق من التحديثات'),
+              onPressed:
+                  checking ? null : () => ref.invalidate(appUpdateStatusProvider),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Signed-in devices entry ──────────────────────────────────────────────────
+class _DevicesEntry extends StatelessWidget {
+  const _DevicesEntry();
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(4),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: ListTile(
+        key: const Key('about-devices-entry'),
+        leading: const Icon(Icons.devices_outlined, color: AppColors.primary),
+        title: const Text(
+          'الأجهزة المسجّل دخولها',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: AppColors.text,
+          ),
+        ),
+        subtitle: const Text(
+          'راجع أجهزتك وسجّل الخروج من أي جهاز آخر',
+          style: TextStyle(fontSize: 11, color: AppColors.text3),
+        ),
+        trailing: const Icon(Icons.chevron_left, color: AppColors.text3),
+        onTap: () => context.push('/devices'),
+      ),
     );
   }
 }

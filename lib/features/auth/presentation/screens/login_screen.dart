@@ -7,6 +7,7 @@ import '../../../../core/errors/api_failure.dart';
 import '../../../../core/providers/app_info_provider.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../providers/auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -144,19 +145,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       height: 88,
                       decoration: BoxDecoration(
                         color: AppColors.white,
-                        borderRadius: BorderRadius.circular(26),
+                        borderRadius: BorderRadius.circular(4),
                         border: Border.all(
-                          color: const Color(0xFFF2E4CC),
+                          color: const Color(0xFFEFEADF),
                           width: 1,
                         ),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x4DC8A36B),
+                            color: Color(0x4D857245),
                             blurRadius: 22,
                             offset: Offset(0, 6),
                           ),
                           BoxShadow(
-                            color: Color(0x2EC8A36B),
+                            color: Color(0x2E857245),
                             blurRadius: 4,
                             offset: Offset(0, 1),
                           ),
@@ -164,7 +165,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                       child: Center(
                         child: Image.asset(
-                          'assets/logo-symbol-gold.png',
+                          'assets/sunaa-mark.png',
                           width: 64,
                           height: 64,
                         ),
@@ -178,10 +179,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const Text(
                       'سير اعتماد المستندات',
                       style: TextStyle(
-                        fontFamily: 'Cairo',
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF1B2A41),
+                        color: Color(0xFF0E1613),
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -193,7 +193,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Container(
                       width: 28,
                       height: 2,
-                      color: const Color(0xFFC8A36B),
+                      color: const Color(0xFF857245),
                     ),
 
                     // ── 6. 12dp gap ──────────────────────────────
@@ -205,10 +205,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: const Text(
                         'أهلاً بعودتك. يرجى تسجيل الدخول للمتابعة.',
                         style: TextStyle(
-                          fontFamily: 'Cairo',
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
-                          color: Color(0xFF6B7591),
+                          color: Color(0xFF4A5551),
                           height: 1.6,
                         ),
                         textAlign: TextAlign.center,
@@ -268,7 +267,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ? Icons.visibility_off_outlined
                                     : Icons.visibility_outlined,
                                 size: 18,
-                                color: const Color(0xFF6B7591),
+                                color: const Color(0xFF4A5551),
                               ),
                               onPressed: () => setState(
                                 () => _obscurePassword = !_obscurePassword,
@@ -306,10 +305,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: const Text(
                                 'نسيت كلمة المرور؟',
                                 style: TextStyle(
-                                  fontFamily: 'Cairo',
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: Color(0xFF224167),
+                                  color: Color(0xFF1D5446),
                                 ),
                               ),
                             ),
@@ -326,12 +324,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   ? null
                                   : _submit,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF224167),
+                                backgroundColor: const Color(0xFF1D5446),
                                 disabledBackgroundColor:
-                                    const Color(0xFF224167),
+                                    const Color(0xFF1D5446),
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
+                                  borderRadius: BorderRadius.circular(4),
                                 ),
                                 elevation: 0,
                               ),
@@ -353,7 +351,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                           key: const Key(
                                               'login-lockout-countdown'),
                                           style: const TextStyle(
-                                            fontFamily: 'Cairo',
                                             fontSize: 15,
                                             fontWeight: FontWeight.w700,
                                             color: Colors.white,
@@ -366,7 +363,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                             Text(
                                               'تسجيل الدخول',
                                               style: TextStyle(
-                                                fontFamily: 'Cairo',
                                                 fontSize: 15,
                                                 fontWeight: FontWeight.w700,
                                                 color: Colors.white,
@@ -388,12 +384,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                           // ── 18. Terms text ─────────────────────
                           const Text(
-                            'بدخولك توافق على سياسة الاستخدام الداخلية لشركة الراقي',
+                            'بدخولك توافق على سياسة الاستخدام الداخلية لشركة صنع للإنشاءات',
                             style: TextStyle(
-                              fontFamily: 'Cairo',
                               fontSize: 11,
                               fontWeight: FontWeight.w400,
-                              color: Color(0xFF9099AD),
+                              color: Color(0xFF6F7873),
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -408,12 +403,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 24),
                       child: Text(
-                        'AL-RAQI · v $version',
-                        style: const TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w400,
-                          color: Color(0xFF9099AD),
+                        'SUNAA · v $version',
+                        style: AppTheme.latin(
+                          size: 11,
+                          color: const Color(0xFF6F7873),
                           letterSpacing: 1.5,
                         ),
                         textAlign: TextAlign.center,
@@ -437,26 +430,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           textDirection: TextDirection.rtl,
           child: AlertDialog(
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(4),
             ),
             title: const Text(
               'نسيت كلمة المرور؟',
               style: TextStyle(
-                fontFamily: 'Cairo',
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF224167),
+                color: Color(0xFF1D5446),
               ),
             ),
             content: const Text(
               'يرجى التواصل مع مدير القسم التقني محمد هوى على الرقم:\n'
               '+963958244652',
               style: TextStyle(
-                fontFamily: 'Cairo',
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 height: 1.6,
-                color: Color(0xFF224167),
+                color: Color(0xFF1D5446),
               ),
             ),
             actions: [
@@ -465,10 +456,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: const Text(
                   'حسناً',
                   style: TextStyle(
-                    fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF224167),
+                    color: Color(0xFF1D5446),
                   ),
                 ),
               ),
@@ -493,10 +483,9 @@ class _FieldLabel extends StatelessWidget {
     return Text(
       text,
       style: const TextStyle(
-        fontFamily: 'Cairo',
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF6B7591),
+        color: Color(0xFF4A5551),
       ),
     );
   }
@@ -537,6 +526,8 @@ class _AlraqiTextField extends StatefulWidget {
 
 class _AlraqiTextFieldState extends State<_AlraqiTextField> {
   final _focusNode = FocusNode();
+
+  bool get _isEmail => widget.keyboardType == TextInputType.emailAddress;
   bool _focused = false;
 
   @override
@@ -558,16 +549,16 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
     final Color borderColor = widget.hasError
         ? const Color(0xFFB3261E)
         : _focused
-            ? const Color(0xFF224167)
-            : const Color(0xFFE4E6EE);
+            ? const Color(0xFF1D5446)
+            : const Color(0xFFD6D1C6);
 
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(4),
         boxShadow: _focused && !widget.hasError
             ? const [
                 BoxShadow(
-                  color: Color(0x14224167), // rgba(34,65,103,0.08)
+                  color: Color(0x141D5446), // rgba(34,65,103,0.08)
                   blurRadius: 0,
                   spreadRadius: 4,
                 ),
@@ -584,26 +575,30 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
         enabled: widget.enabled,
         onFieldSubmitted: widget.onFieldSubmitted,
         validator: widget.validator,
-        style: const TextStyle(
-          fontFamily: 'Cairo',
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-          color: Color(0xFF1B2A41),
-        ),
+        // An email address is English text, so it's set in Inter (the brand's
+        // Latin face); everything else keeps the Arabic face.
+        style: _isEmail
+            ? AppTheme.latin(size: 14, color: const Color(0xFF0E1613))
+            : const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: Color(0xFF0E1613),
+              ),
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: const TextStyle(
-            fontFamily: 'Cairo',
-            fontSize: 14,
-            fontWeight: FontWeight.w400,
-            color: Color(0xFF9099AD),
-          ),
+          hintStyle: _isEmail
+              ? AppTheme.latin(size: 14, color: const Color(0xFF6F7873))
+              : const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w400,
+                  color: Color(0xFF6F7873),
+                ),
           prefixIcon: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
             child: Icon(
               widget.prefixIcon,
               size: 18,
-              color: const Color(0xFF6B7591),
+              color: const Color(0xFF4A5551),
             ),
           ),
           prefixIconConstraints: const BoxConstraints(
@@ -618,35 +613,35 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
           ),
           isDense: true,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide(
               color: borderColor,
               width: 1.5,
             ),
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide(
               color: borderColor,
               width: 1.5,
             ),
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide(
               color: borderColor,
               width: 1.5,
             ),
           ),
           errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             borderSide: const BorderSide(
               color: Color(0xFFB3261E),
               width: 1.5,
             ),
           ),
           focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(4),
             borderSide: const BorderSide(
               color: Color(0xFFB3261E),
               width: 1.5,
@@ -669,7 +664,7 @@ class _AlraqiErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: const Color(0xFFFBE7E5),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(
           color: const Color(0xFFF4C2BF),
           width: 1,
@@ -690,7 +685,6 @@ class _AlraqiErrorBanner extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(
-                fontFamily: 'Cairo',
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
                 color: Color(0xFF6E1410),

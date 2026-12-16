@@ -10,3 +10,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 final appVersionProvider = Provider<String>((ref) {
   throw UnimplementedError('appVersionProvider must be overridden in main()');
 });
+
+/// Build number (Android versionCode — the integer after `+` in pubspec.yaml),
+/// what the update check compares against the server's release manifest.
+///
+/// Overridden in `main()` from `PackageInfo.buildNumber`. Defaults to null
+/// ("unknown"), which the update check treats as up to date rather than
+/// blocking the app.
+final appBuildNumberProvider = Provider<int?>((ref) => null);

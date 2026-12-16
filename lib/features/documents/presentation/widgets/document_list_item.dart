@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/user.dart';
 import '../../domain/document.dart';
 import '../../../../shared/widgets/status_chip.dart';
@@ -39,11 +40,11 @@ class AlraqiDocCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(4),
         child: Container(
           decoration: BoxDecoration(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(4),
             border: Border.all(color: AppColors.border, width: 1),
           ),
           clipBehavior: Clip.antiAlias,
@@ -69,9 +70,8 @@ class AlraqiDocCard extends StatelessWidget {
                               const Spacer(),
                               Text(
                                 'DOC-${document.id}',
-                                style: const TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontSize: 10,
+                                style: AppTheme.numbers(
+                                  size: 10,
                                   color: AppColors.text3,
                                 ),
                               ),
@@ -85,7 +85,6 @@ class AlraqiDocCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontFamily: 'Cairo',
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: AppColors.text,
@@ -193,8 +192,8 @@ class AlraqiDocCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _statusColor,
                     borderRadius: const BorderRadius.only(
-                      topRight: Radius.circular(12),
-                      bottomRight: Radius.circular(12),
+                      topRight: Radius.circular(4),
+                      bottomRight: Radius.circular(4),
                     ),
                   ),
                 ),

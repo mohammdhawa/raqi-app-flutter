@@ -38,6 +38,8 @@ void main() async {
     ProviderScope(
       overrides: [
         appVersionProvider.overrideWithValue(packageInfo.version),
+        appBuildNumberProvider
+            .overrideWithValue(int.tryParse(packageInfo.buildNumber)),
       ],
       child: const DocApprovalApp(),
     ),
@@ -265,7 +267,7 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: 'سير اعتماد المستندات',
+      title: 'SUNAA',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       routerConfig: router,

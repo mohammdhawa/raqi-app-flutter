@@ -1,11 +1,10 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
-
-import 'package:dio/dio.dart' show DioException;
+import 'package:dio/dio.dart' show DioException, Options;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/device_label.dart';
 import '../../../core/storage/token_storage.dart';
 import '../domain/user.dart';
 
@@ -40,18 +39,22 @@ class AuthRepository {
     required String email,
     required String password,
   }) async {
+    final deviceName = await currentDeviceLabel();
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
           '/login',
           data: {
             'email': email,
             'password': password,
             'platform': 'mobile',
-            'device_name': 'Flutter ${Platform.operatingSystem}',
+            'device_name': deviceName,
           },
         ));
     final data = response.data!;
     final token = data['token'] as String;
-    final user = User.fromJson(data['user'] as Map<String, dynamic>);
+    final user = await _profileWithPermissions(
+      token,
+      User.fromJson(data['user'] as Map<String, dynamic>),
+    );
 
     // One atomic write: a half-stored session is worse than none, because the
     // API client re-reads the token on every request and would hand the user a
@@ -64,6 +67,24 @@ class AuthRepository {
     );
 
     return AuthResult(user: user, token: token);
+  }
+
+  /// The login response carries the user but not their permission keys, which
+  /// only `/me` sends. Asked once here so permission-gated screens work from
+  /// the first session rather than the next launch. Best effort: on any
+  /// failure the login profile is kept and the role-based fallbacks apply.
+  Future<User> _profileWithPermissions(String token, User fallback) async {
+    try {
+      final response = await _api.dio.get<Map<String, dynamic>>(
+        '/me',
+        // Not stored yet, so the interceptor has nothing to attach.
+        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      );
+      final data = response.data;
+      return data == null ? fallback : User.fromJson(data);
+    } catch (_) {
+      return fallback;
+    }
   }
 
   Future<void> logout({bool logoutFromAll = false}) async {

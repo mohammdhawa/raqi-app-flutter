@@ -137,7 +137,7 @@ class _LeaveRequestFormScreenState
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
       ),
       builder: (_) => _LeaveTypePickerSheet(
         types: types,
@@ -606,7 +606,7 @@ class _Header extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Icon(Icons.chevron_right,
                   color: Colors.white, size: 24),
@@ -911,7 +911,7 @@ class _ApproversField extends StatelessWidget {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                   border: Border.all(
                     color:
                         rowError == null ? AppColors.border : AppColors.rejected,
@@ -994,7 +994,7 @@ class _ApproversField extends StatelessWidget {
                             height: 24,
                             decoration: BoxDecoration(
                               color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(6),
+                              borderRadius: BorderRadius.circular(2),
                             ),
                             child: const Icon(
                               Icons.close,
@@ -1235,7 +1235,7 @@ class _ErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.rejectedBg,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.rejected.withValues(alpha: 0.3)),
       ),
       child: Row(

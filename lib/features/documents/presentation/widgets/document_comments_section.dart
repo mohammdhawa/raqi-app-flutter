@@ -74,7 +74,7 @@ class _DocumentCommentsSectionState
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bg,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(4),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
@@ -106,7 +106,7 @@ class _DocumentCommentsSectionState
                         horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppColors.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(AppColors.pill),
+                      borderRadius: BorderRadius.circular(AppColors.rSm),
                     ),
                     child: Text(
                       '${state.comments.length}',

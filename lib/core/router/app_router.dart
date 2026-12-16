@@ -3,22 +3,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../features/about/about_screen.dart';
+import '../../features/app_update/domain/app_release.dart';
+import '../../features/app_update/presentation/app_update_providers.dart';
+import '../../features/app_update/presentation/update_required_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_history_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_detail_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_form_screen.dart';
 import '../../features/attendance/presentation/screens/leave_screen.dart';
 import '../../features/auth/domain/user.dart';
+import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/documents/presentation/screens/create_document_screen.dart';
 import '../../features/documents/presentation/screens/document_details_screen.dart';
 import '../../features/documents/presentation/screens/documents_home_screen.dart';
+import '../../features/my_team/presentation/screens/my_team_screen.dart';
 import '../../features/notifications/domain/notification_model.dart';
 import '../../features/notifications/presentation/screens/broadcast_notification_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/splash/splash_screen.dart';
-import '../../features/my_team/presentation/screens/my_team_screen.dart';
+import '../../features/team/presentation/team_screen.dart';
 
 /// App router. Uses a small [Listenable] adapter so go_router rebuilds when
 /// the auth state changes (login / logout / forced-logout via 401).
@@ -36,6 +41,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       // While on splash, let SplashScreen handle its own navigation.
       if (onSplash) return null;
 
+      // A build below the server's minimum goes nowhere but the update screen,
+      // logged in or not. The check fails open (see appUpdateStatusProvider),
+      // so this only ever fires on an explicit answer from the server.
+      final updateRequired = ref.read(appUpdateStatusProvider).valueOrNull
+          is AppUpdateRequired;
+      final onUpdateScreen = state.matchedLocation == '/update-required';
+      if (updateRequired) return onUpdateScreen ? null : '/update-required';
+      if (onUpdateScreen) return '/splash';
+
       // Wait for the bootstrap to finish before redirecting anywhere.
       if (authState is AuthInitial) return '/splash';
 
@@ -52,12 +66,25 @@ final routerProvider = Provider<GoRouter>((ref) {
           !authState.user.canUseDocumentWorkflow) {
         return '/';
       }
+
+      // Same fail-closed reading for the team board: the server refuses the
+      // data anyway, but a user without the capability shouldn't land on a
+      // screen that can only show an error.
+      if (authState is AuthAuthenticated &&
+          state.matchedLocation == '/team' &&
+          !authState.user.canViewTeam) {
+        return '/';
+      }
       return null;
     },
     routes: [
       GoRoute(
         path: '/splash',
         builder: (_, __) => const SplashScreen(),
+      ),
+      GoRoute(
+        path: '/update-required',
+        builder: (_, __) => const UpdateRequiredScreen(),
       ),
       GoRoute(
         path: '/login',
@@ -110,6 +137,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'my-team',
             builder: (_, __) => const MyTeamScreen(),
+          ),
+          GoRoute(
+            path: 'devices',
+            builder: (_, __) => const DevicesScreen(),
+          ),
+          GoRoute(
+            path: 'team',
+            builder: (_, __) => const TeamScreen(),
           ),
           GoRoute(
             path: 'attendance',
@@ -192,13 +227,21 @@ class _AuthRouterNotifier extends ChangeNotifier {
     _sub = ref.listen<AuthState>(authControllerProvider, (_, __) {
       notifyListeners();
     });
+    // Re-run the redirect when the update check lands or is re-checked, so a
+    // raised minimum blocks the app and an installed update releases it.
+    _updateSub = ref.listen<AsyncValue<AppUpdateStatus>>(
+      appUpdateStatusProvider,
+      (_, __) => notifyListeners(),
+    );
   }
 
   late final ProviderSubscription<AuthState> _sub;
+  late final ProviderSubscription<AsyncValue<AppUpdateStatus>> _updateSub;
 
   @override
   void dispose() {
     _sub.close();
+    _updateSub.close();
     super.dispose();
   }
 }

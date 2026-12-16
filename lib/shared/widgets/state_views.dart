@@ -51,7 +51,7 @@ class EmptyStateView extends StatelessWidget {
               height: 88,
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Icon(icon, size: 40, color: AppColors.text3),
             ),
@@ -118,7 +118,7 @@ class ErrorStateView extends StatelessWidget {
               height: 88,
               decoration: BoxDecoration(
                 color: AppColors.rejectedBg,
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: const Icon(
                 Icons.error_outline,

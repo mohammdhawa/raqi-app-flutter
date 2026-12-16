@@ -51,7 +51,7 @@ class LeaveSectionHeader extends StatelessWidget {
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    Color(0x4DC8A36B), // 30% gold
+                    Color(0x4D857245), // 30% gold
                     Colors.transparent,
                   ],
                   stops: [0.0, 0.3, 1.0],

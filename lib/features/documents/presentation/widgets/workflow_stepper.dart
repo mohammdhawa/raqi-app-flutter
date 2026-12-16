@@ -65,7 +65,7 @@ class _StepRow extends StatelessWidget {
         ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(4),
               border: Border.all(
                 color: AppColors.accent.withValues(alpha: 0.40),
               ),
@@ -194,7 +194,7 @@ class _StepRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: AppColors.surface,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(4),
               border: const Border(
                 right: BorderSide(
                   color: AppColors.accent,
@@ -345,7 +345,7 @@ class _StatusLabel extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Text(
         label,

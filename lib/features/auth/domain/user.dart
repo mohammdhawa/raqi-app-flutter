@@ -72,6 +72,7 @@ class User {
     this.directManager,
     this.attendanceCheck = false,
     this.canViewAttendance = false,
+    this.permissions,
     this.sessionStale = false,
   });
 
@@ -107,6 +108,12 @@ class User {
   /// Gates access to `GET /attendance/records` and the history screen.
   final bool canViewAttendance;
 
+  /// Effective permission keys from `GET /me` (e.g. `attendance.report.view`).
+  /// Null when the profile came from somewhere that does not carry them — the
+  /// login response, or a session cached by an older build — in which case
+  /// the role-based fallbacks below apply. The server stays the final say.
+  final Set<String>? permissions;
+
   /// True only when startup could not refresh this cached profile from `/me`.
   /// The cached token remains usable for the offline attendance queue, but
   /// role-dependent UI must make the stale state visible to the user.
@@ -123,6 +130,20 @@ class User {
   /// The legacy document workflow is available only to a known document role.
   /// Null or unrecognised roles deliberately get no document affordances.
   bool get canUseDocumentWorkflow => isAdmin || isManager || isChief;
+
+  /// The roles the backend's legacy gates let into the attendance reports and
+  /// the HR leave actions — used only when [permissions] is unknown.
+  bool get _legacyAttendanceReach =>
+      isAdmin || isManager || isChief || canViewAttendance;
+
+  /// Team screen: the day's attendance board (`attendance.report.view`).
+  bool get canViewTeam =>
+      permissions?.contains('attendance.report.view') ?? _legacyAttendanceReach;
+
+  /// Cutting an approved leave short when the employee is back at work
+  /// (`leave.excuse`, the same capability that files an excuse).
+  bool get canRecordReturnToWork =>
+      permissions?.contains('leave.excuse') ?? _legacyAttendanceReach;
 
   factory User.empty() => const User(
         id: 0,
@@ -150,6 +171,9 @@ class User {
       directManager: DirectManager.fromJson(json['direct_manager']),
       attendanceCheck: (json['attendance_check'] as bool?) ?? false,
       canViewAttendance: (json['can_view_attendance'] as bool?) ?? false,
+      permissions: json['permissions'] is List
+          ? (json['permissions'] as List).map((e) => e.toString()).toSet()
+          : null,
     );
   }
 
@@ -168,6 +192,7 @@ class User {
         if (directManager != null) 'direct_manager': directManager!.toJson(),
         'attendance_check': attendanceCheck,
         'can_view_attendance': canViewAttendance,
+        if (permissions != null) 'permissions': permissions!.toList()..sort(),
       };
 
   User copyWith({bool? sessionStale}) => User(
@@ -185,6 +210,7 @@ class User {
         directManager: directManager,
         attendanceCheck: attendanceCheck,
         canViewAttendance: canViewAttendance,
+        permissions: permissions,
         sessionStale: sessionStale ?? this.sessionStale,
       );
 }

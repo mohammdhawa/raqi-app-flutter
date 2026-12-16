@@ -9,6 +9,8 @@ import '../../../auth/domain/user.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/widgets/direct_manager_card.dart';
 import '../../../auth/presentation/widgets/session_staleness_notice.dart';
+import '../../../app_update/presentation/update_available_banner.dart';
+import '../../../app_update/presentation/whats_new_sheet.dart';
 import '../../../notifications/presentation/widgets/notification_bell_icon.dart';
 import '../../domain/attendance_record.dart';
 import '../../domain/attendance_window.dart';
@@ -128,7 +130,11 @@ class AttendanceScreen extends ConsumerWidget {
     final todayRecords = ref.watch(todayAttendanceProvider);
     final pendingCount = ref.watch(pendingAttendanceCountProvider);
     final topPadding = MediaQuery.of(context).padding.top;
-    final isHome = !context.canPop();
+    // Home when this page is the bottom of the stack — not "nothing can pop":
+    // a sheet or dialog over the home (the what's-new sheet on launch) makes
+    // canPop() true, and a rebuild while it was open left the header showing
+    // a back arrow instead of logout after it closed.
+    final isHome = ModalRoute.of(context)?.isFirst ?? true;
     final nextType = status?.opposite ?? AttendanceType.checkIn;
 
     // Pre-disable the tapped action whenever we can already predict the server
@@ -170,6 +176,8 @@ class AttendanceScreen extends ConsumerWidget {
               onLogout: () => _confirmAndLogout(context, ref),
             ),
             const SessionStalenessNotice(),
+            const UpdateAvailableBanner(),
+            const WhatsNewLauncher(),
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.primary,
@@ -225,7 +233,7 @@ class AttendanceScreen extends ConsumerWidget {
                           side: const BorderSide(color: AppColors.border),
                           minimumSize: const Size.fromHeight(46),
                         ),
-                        icon: const Icon(Icons.groups_outlined, size: 18),
+                        icon: const Icon(Icons.account_tree_outlined, size: 18),
                         label: const Text('فريقي'),
                       ),
                     ],
@@ -307,7 +315,7 @@ class _AttendanceHeader extends StatelessWidget {
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 0.7,
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -335,6 +343,16 @@ class _AttendanceHeader extends StatelessWidget {
                   icon: Icons.history_rounded,
                   onTap: () => context.push('/attendance/history'),
                 ),
+                // HR's home is this screen, so the team board is reached from
+                // here; a manager arriving from documents has it there too.
+                if (user?.canViewTeam ?? false) ...[
+                  const SizedBox(width: 8),
+                  _HeaderIconBtn(
+                    key: const Key('header-team-button'),
+                    icon: Icons.groups_outlined,
+                    onTap: () => context.push('/team'),
+                  ),
+                ],
 
                 const Spacer(),
 
@@ -344,7 +362,6 @@ class _AttendanceHeader extends StatelessWidget {
                     const Text(
                       'الحضور والانصراف',
                       style: TextStyle(
-                        fontFamily: 'Cairo',
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
@@ -371,15 +388,15 @@ class _AttendanceHeader extends StatelessWidget {
                     height: 38,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: Center(
                       child: Image.asset(
-                        'assets/logo-symbol-gold.png',
+                        'assets/sunaa-mark-on-dark.png',
                         width: 26,
                         errorBuilder: (_, __, ___) => const Icon(
                           Icons.assured_workload_outlined,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                           size: 22,
                         ),
                       ),
@@ -396,7 +413,7 @@ class _AttendanceHeader extends StatelessWidget {
 }
 
 class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({required this.icon, required this.onTap});
+  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 
@@ -409,7 +426,7 @@ class _HeaderIconBtn extends StatelessWidget {
         height: 36,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Icon(icon, color: Colors.white, size: 20),
       ),
@@ -549,14 +566,13 @@ class _CheckInOutButton extends StatelessWidget {
                         height: 28,
                         child: CircularProgressIndicator(
                           strokeWidth: 2.5,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                         ),
                       ),
                       SizedBox(height: 14),
                       Text(
                         'جارٍ تحديد الموقع والتقاط الصورة…',
                         style: TextStyle(
-                          fontFamily: 'Cairo',
                           fontSize: 13,
                           color: Colors.white,
                         ),
@@ -577,7 +593,7 @@ class _CheckInOutButton extends StatelessWidget {
                           isCheckIn
                               ? Icons.fingerprint_rounded
                               : Icons.exit_to_app_rounded,
-                          color: AppColors.accent,
+                          color: AppColors.accentOnDark,
                           size: 28,
                         ),
                       ),
@@ -585,7 +601,6 @@ class _CheckInOutButton extends StatelessWidget {
                       Text(
                         label,
                         style: const TextStyle(
-                          fontFamily: 'Cairo',
                           fontSize: 19,
                           fontWeight: FontWeight.w800,
                           color: Colors.white,
@@ -899,7 +914,7 @@ class _RejectedChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.rejectedBg,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -932,7 +947,7 @@ class _IncompleteDayChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: AppColors.pendingBg,
-        borderRadius: BorderRadius.circular(AppColors.pill),
+        borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -970,7 +985,7 @@ class _TodayEmptyState extends StatelessWidget {
             height: 56,
             decoration: BoxDecoration(
               color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(4),
             ),
             child: const Icon(
               Icons.event_note_outlined,

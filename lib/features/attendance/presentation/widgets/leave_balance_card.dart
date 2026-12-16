@@ -191,10 +191,12 @@ class _Stat extends StatelessWidget {
         children: [
           Text(
             '$value',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+            // Poppins, the brand's face for numbers.
+            style: AppTheme.numbers(
+              size: 22,
+              weight: FontWeight.w700,
               color: color,
+              letterSpacing: 0,
             ),
           ),
           const SizedBox(height: 2),

@@ -161,7 +161,7 @@ class _TemplatePickerScreenState extends ConsumerState<TemplatePickerScreen> {
               decoration: const BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -200,7 +200,7 @@ class _TemplatePickerScreenState extends ConsumerState<TemplatePickerScreen> {
                     height: 36,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                     child: const Icon(
                       Icons.chevron_right,
@@ -227,7 +227,7 @@ class _TemplatePickerScreenState extends ConsumerState<TemplatePickerScreen> {
         height: 44,
         decoration: BoxDecoration(
           color: AppColors.surface2,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: TextField(
           controller: _searchController,
@@ -293,7 +293,7 @@ class _TemplatePickerScreenState extends ConsumerState<TemplatePickerScreen> {
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
               ),
@@ -395,7 +395,7 @@ class _TemplateCard extends StatelessWidget {
             border: Border.all(color: AppColors.border, width: 1),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x0A1B2A41),
+                color: Color(0x0A0E1613),
                 blurRadius: 8,
                 offset: Offset(0, 2),
               ),
@@ -409,7 +409,7 @@ class _TemplateCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: Icon(_icon, size: 22, color: AppColors.primary),
               ),
@@ -464,7 +464,7 @@ class _TemplateCard extends StatelessWidget {
                 height: 32,
                 decoration: BoxDecoration(
                   color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(4),
                 ),
                 child: const Icon(
                   Icons.chevron_left,

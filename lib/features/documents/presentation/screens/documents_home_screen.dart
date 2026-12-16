@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../../auth/presentation/widgets/session_staleness_notice.dart';
+import '../../../app_update/presentation/update_available_banner.dart';
+import '../../../app_update/presentation/whats_new_sheet.dart';
 import '../../data/documents_repository.dart';
 import '../providers/documents_list_controller.dart';
 import '../widgets/document_list_item.dart';
@@ -116,6 +118,8 @@ class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen>
             ),
 
             const SessionStalenessNotice(),
+            const UpdateAvailableBanner(),
+            const WhatsNewLauncher(),
 
             // ── Tab Content ──────────────────────────────────────────
             Expanded(
@@ -135,15 +139,14 @@ class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen>
           foregroundColor: Colors.white,
           elevation: 4,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(4),
           ),
           extendedPadding: const EdgeInsets.symmetric(horizontal: 18),
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          icon: const Icon(Icons.add, color: AppColors.accent, size: 20),
+          icon: const Icon(Icons.add, color: AppColors.accentOnDark, size: 20),
           label: const Text(
             'مستند جديد',
             style: TextStyle(
-              fontFamily: 'Cairo',
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Colors.white,
@@ -194,7 +197,7 @@ class _AppBarSection extends StatelessWidget {
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 0.7,
-                  colors: [Color(0x2EC8A36B), Colors.transparent],
+                  colors: [Color(0x2E857245), Colors.transparent],
                 ),
               ),
             ),
@@ -224,13 +227,21 @@ class _AppBarSection extends StatelessWidget {
                           onTap: () => context.push('/attendance'),
                         ),
                       ],
+                      if (user != null && user.canViewTeam) ...[
+                        const SizedBox(width: 8),
+                        _HeaderIconBtn(
+                          key: const Key('header-team-button'),
+                          icon: Icons.groups_outlined,
+                          onTap: () => context.push('/team'),
+                        ),
+                      ],
                       // «فريقي», for whoever is the designated manager of a
-                      // unit: the people who report to them directly.
+                      // unit: everyone in their unit and the units below it.
                       if (user != null && user.isDesignatedUnitManager) ...[
                         const SizedBox(width: 8),
                         _HeaderIconBtn(
                           key: const Key('open-my-team'),
-                          icon: Icons.groups_outlined,
+                          icon: Icons.account_tree_outlined,
                           onTap: () => context.push('/my-team'),
                         ),
                       ],
@@ -243,7 +254,6 @@ class _AppBarSection extends StatelessWidget {
                           const Text(
                             'المستندات',
                             style: TextStyle(
-                              fontFamily: 'Cairo',
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -270,15 +280,15 @@ class _AppBarSection extends StatelessWidget {
                           height: 38,
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(4),
                           ),
                           child: Center(
                             child: Image.asset(
-                              'assets/logo-symbol-gold.png',
+                              'assets/sunaa-mark-on-dark.png',
                               width: 26,
                               errorBuilder: (_, __, ___) => const Icon(
                                 Icons.assured_workload_outlined,
-                                color: AppColors.accent,
+                                color: AppColors.accentOnDark,
                                 size: 22,
                               ),
                             ),
@@ -307,7 +317,7 @@ class _AppBarSection extends StatelessWidget {
 }
 
 class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({required this.icon, required this.onTap, super.key});
+  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
   final IconData icon;
   final VoidCallback onTap;
 
@@ -320,7 +330,7 @@ class _HeaderIconBtn extends StatelessWidget {
         height: 36,
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
         ),
         child: Icon(icon, color: Colors.white, size: 20),
       ),
@@ -369,7 +379,6 @@ class _BadgeTabBar extends StatelessWidget {
               Text(
                 data.label,
                 style: TextStyle(
-                  fontFamily: 'Cairo',
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: active
@@ -386,14 +395,14 @@ class _BadgeTabBar extends StatelessWidget {
                     color: active
                         ? const Color(0xFF2A2010)
                         : Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppColors.pill),
+                    borderRadius: BorderRadius.circular(AppColors.rSm),
                   ),
                   child: Text(
                     '${data.count}',
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
-                      color: active ? AppColors.accent : Colors.white,
+                      color: Colors.white,
                     ),
                   ),
                 ),
@@ -599,7 +608,6 @@ class _StatusFilterBar extends StatelessWidget {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: isSelected ? Colors.white : accent,
-                      fontFamily: 'Cairo',
                     ),
                   ),
                 ],
@@ -641,7 +649,7 @@ class _AlraqiEmptyState extends StatelessWidget {
               height: 64,
               decoration: BoxDecoration(
                 color: AppColors.surface2,
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(4),
               ),
               child: Icon(icon, color: AppColors.text3, size: 30),
             ),
@@ -651,7 +659,6 @@ class _AlraqiEmptyState extends StatelessWidget {
               title,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                fontFamily: 'Cairo',
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: AppColors.text,
