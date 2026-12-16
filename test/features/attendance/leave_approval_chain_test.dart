@@ -245,7 +245,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the form opens with the direct manager as the only approver',
+    testWidgets('the direct manager is the only approver and cannot be changed',
         (tester) async {
       await pumpFormFor(
         tester,
@@ -265,7 +265,19 @@ void main() {
       final row = find.byKey(const ValueKey('leave-approver-7'));
       await tester.ensureVisible(row);
       expect(row, findsOneWidget);
-      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+      expect(find.text('سعاد'), findsOneWidget);
+      expect(find.text('مدير القسم · قسم النقدية'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(
+        find.text(
+          'يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد.',
+        ),
+        findsOneWidget,
+      );
+      // No way to change it: no handle, no remove, no edit/pick button.
+      expect(find.byIcon(Icons.drag_handle), findsNothing);
+      expect(find.byKey(const ValueKey('remove-leave-approver-0')), findsNothing);
+      expect(find.byKey(const Key('add-leave-approver')), findsNothing);
     });
 
     testWidgets(
@@ -281,6 +293,9 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey('leave-approver-7')), findsNothing);
+      // The employee picks the chain instead.
+      expect(find.byKey(const Key('add-leave-approver')), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNothing);
     });
 
     testWidgets('a pending tile shows the current step and total',

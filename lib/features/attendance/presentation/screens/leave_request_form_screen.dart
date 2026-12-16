@@ -9,6 +9,7 @@ import '../../../../core/validation/approver_validation.dart';
 import '../../../../core/widgets/approver_picker_sheet.dart';
 import '../../../../core/widgets/reorderable_approver_list.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../auth/domain/user.dart';
 import '../../../auth/presentation/widgets/direct_manager_card.dart';
 import '../../data/leave_repository.dart';
 import '../../domain/leave.dart';
@@ -45,6 +46,11 @@ class _LeaveRequestFormScreenState
   LeaveType? _leaveType;
   final List<LeaveManager> _approvers = [];
 
+  /// The direct manager, when the leave rules accept them: the request goes
+  /// to them alone and the employee cannot change that (the server refuses
+  /// any other chain). Null means the employee picks the chain.
+  DirectManager? _lockedApprover;
+
   bool _isSubmitting = false;
   String? _formError;
 
@@ -57,11 +63,11 @@ class _LeaveRequestFormScreenState
   @override
   void initState() {
     super.initState();
-    // The direct manager is the default chain: the first and last approver.
-    // The employee can still change it; the server applies the same default
-    // to a request that names nobody.
+    // The direct manager is the whole chain: the first and last approver,
+    // fixed. Only without one who can approve leave does the employee choose.
     final manager = ref.read(currentUserProvider)?.directManager;
     if (manager != null && manager.canApproveLeave) {
+      _lockedApprover = manager;
       _approvers.add(LeaveManager(id: manager.id, name: manager.name));
     }
   }
@@ -534,15 +540,24 @@ class _LeaveRequestFormScreenState
                   label: 'سلسلة الموافقة',
                   required: true,
                 ),
-                _ApproversField(
-                  approvers: _approvers,
-                  fieldErrors: _fieldErrors,
-                  onEdit: _pickApprovers,
-                  onRemove: _removeApprover,
-                  onReorder: _reorderApprovers,
-                ),
-                _ManagersHint(errorText: _fieldErrors?['approver_ids']?.first),
-                const DirectManagerCard(compact: true),
+                if (_lockedApprover != null)
+                  _LockedApprover(
+                    manager: _lockedApprover!,
+                    errorText: _fieldErrors?['approver_ids']?.first,
+                  )
+                else ...[
+                  _ApproversField(
+                    approvers: _approvers,
+                    fieldErrors: _fieldErrors,
+                    onEdit: _pickApprovers,
+                    onRemove: _removeApprover,
+                    onReorder: _reorderApprovers,
+                  ),
+                  _ManagersHint(
+                    errorText: _fieldErrors?['approver_ids']?.first,
+                  ),
+                  const DirectManagerCard(compact: true),
+                ],
 
                 if (_formError != null) ...[
                   const SizedBox(height: 16),
@@ -1043,6 +1058,99 @@ class _ApproversField extends StatelessWidget {
               : '${approvers.length} من $_maxApprovers — اسحب المقبض لتغيير '
                   'ترتيب الموافقة.',
           style: const TextStyle(fontSize: 11, color: AppColors.text2),
+        ),
+      ],
+    );
+  }
+}
+
+/// The chain when it is fixed: the direct manager, with no handle, remove or
+/// edit control, and a line saying why it cannot be changed.
+class _LockedApprover extends StatelessWidget {
+  const _LockedApprover({required this.manager, this.errorText});
+
+  final DirectManager manager;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = manager.unitName;
+    final subtitle = unit == null ||
+            unit.isEmpty ||
+            manager.unitType == 'general_management'
+        ? manager.title
+        : '${manager.title} · $unit';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          key: ValueKey('leave-approver-${manager.id}'),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: errorText == null ? AppColors.border : AppColors.rejected,
+              width: errorText == null ? 1 : 1.5,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: const Text(
+                  '1',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      manager.name,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.text2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.lock_outline, size: 18, color: AppColors.text3),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          errorText ??
+              'يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد.',
+          style: TextStyle(
+            fontSize: 11,
+            color: errorText == null ? AppColors.text2 : AppColors.rejected,
+            fontWeight: errorText == null ? FontWeight.normal : FontWeight.w600,
+          ),
         ),
       ],
     );
