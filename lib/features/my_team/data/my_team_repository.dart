@@ -3,18 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
-import '../domain/team.dart';
+import '../domain/my_team.dart';
 
-class TeamRepository {
-  TeamRepository(this._api);
+class MyTeamRepository {
+  MyTeamRepository(this._api);
 
   final ApiClient _api;
 
   /// `GET /me/team`. Throws [ApiFailure] on errors.
-  Future<Team> myTeam() async {
+  Future<MyTeam> myTeam() async {
     try {
       final response = await _api.dio.get<Map<String, dynamic>>('/me/team');
-      return Team.fromJson(response.data ?? const {});
+      return MyTeam.fromJson(response.data ?? const {});
     } on DioException catch (e) {
       if (e.error is ApiFailure) throw e.error as ApiFailure;
       rethrow;
@@ -22,10 +22,10 @@ class TeamRepository {
   }
 }
 
-final teamRepositoryProvider = Provider<TeamRepository>((ref) {
-  return TeamRepository(ref.watch(apiClientProvider));
+final myTeamRepositoryProvider = Provider<MyTeamRepository>((ref) {
+  return MyTeamRepository(ref.watch(apiClientProvider));
 });
 
-final myTeamProvider = FutureProvider.autoDispose<Team>((ref) {
-  return ref.watch(teamRepositoryProvider).myTeam();
+final myTeamProvider = FutureProvider.autoDispose<MyTeam>((ref) {
+  return ref.watch(myTeamRepositoryProvider).myTeam();
 });

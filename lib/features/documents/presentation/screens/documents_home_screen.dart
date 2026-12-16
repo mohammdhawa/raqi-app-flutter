@@ -231,7 +231,7 @@ class _AppBarSection extends StatelessWidget {
                         _HeaderIconBtn(
                           key: const Key('open-my-team'),
                           icon: Icons.groups_outlined,
-                          onTap: () => context.push('/team'),
+                          onTap: () => context.push('/my-team'),
                         ),
                       ],
 

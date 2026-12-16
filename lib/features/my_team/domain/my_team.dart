@@ -2,30 +2,30 @@
 /// whole unit they manage and every unit below it — each marked as a direct
 /// report or not. Direct management itself (one direct manager per person)
 /// is unchanged; this is the wider supervisory scope.
-class Team {
-  const Team({this.unitType, this.unitName, this.members = const []});
+class MyTeam {
+  const MyTeam({this.unitType, this.unitName, this.members = const []});
 
   /// The unit the caller manages; null when they manage none (no team).
   final String? unitType;
   final String? unitName;
-  final List<TeamMember> members;
+  final List<MyTeamMember> members;
 
-  List<TeamMember> get directReports =>
+  List<MyTeamMember> get directReports =>
       members.where((m) => m.isDirectReport).toList();
 
-  List<TeamMember> get indirect =>
+  List<MyTeamMember> get indirect =>
       members.where((m) => !m.isDirectReport).toList();
 
-  factory Team.fromJson(Map<String, dynamic> json) {
+  factory MyTeam.fromJson(Map<String, dynamic> json) {
     final unit = json['unit'];
     final members = json['members'];
-    return Team(
+    return MyTeam(
       unitType: unit is Map ? unit['type'] as String? : null,
       unitName: unit is Map ? unit['name'] as String? : null,
       members: members is List
           ? members
               .whereType<Map>()
-              .map((m) => TeamMember.fromJson(Map<String, dynamic>.from(m)))
+              .map((m) => MyTeamMember.fromJson(Map<String, dynamic>.from(m)))
               .where((m) => m.id != 0)
               .toList()
           : const [],
@@ -33,8 +33,8 @@ class Team {
   }
 }
 
-class TeamMember {
-  const TeamMember({
+class MyTeamMember {
+  const MyTeamMember({
     required this.id,
     required this.name,
     this.email,
@@ -97,12 +97,12 @@ class TeamMember {
         managedUnitName,
       ].whereType<String>().join(' ').toLowerCase();
 
-  factory TeamMember.fromJson(Map<String, dynamic> json) {
+  factory MyTeamMember.fromJson(Map<String, dynamic> json) {
     String? nameOf(Object? unit) =>
         unit is Map ? unit['name'] as String? : null;
     final managed = json['managed_unit'];
     final id = json['id'];
-    return TeamMember(
+    return MyTeamMember(
       id: id is int ? id : int.tryParse('$id') ?? 0,
       name: (json['name'] as String?) ?? '—',
       email: json['email'] as String?,

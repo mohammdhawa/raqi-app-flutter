@@ -18,7 +18,7 @@ import '../../features/notifications/domain/notification_model.dart';
 import '../../features/notifications/presentation/screens/broadcast_notification_screen.dart';
 import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/splash/splash_screen.dart';
-import '../../features/team/presentation/screens/my_team_screen.dart';
+import '../../features/my_team/presentation/screens/my_team_screen.dart';
 
 /// App router. Uses a small [Listenable] adapter so go_router rebuilds when
 /// the auth state changes (login / logout / forced-logout via 401).
@@ -108,7 +108,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           // Open to everyone signed in: the server lists only the caller's
           // own direct reports, and an empty team for anyone else.
           GoRoute(
-            path: 'team',
+            path: 'my-team',
             builder: (_, __) => const MyTeamScreen(),
           ),
           GoRoute(

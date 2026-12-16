@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../data/team_repository.dart';
-import '../../domain/team.dart';
+import '../../data/my_team_repository.dart';
+import '../../domain/my_team.dart';
 
 /// «فريقي»: everyone the signed-in manager supervises — their whole unit and
 /// every unit below it. Direct reports come first; the rest show whom they
@@ -66,7 +66,7 @@ class _Header extends StatelessWidget {
   const _Header({required this.topPadding, this.team});
 
   final double topPadding;
-  final Team? team;
+  final MyTeam? team;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +125,7 @@ class _Header extends StatelessWidget {
 class _TeamList extends StatefulWidget {
   const _TeamList({required this.team});
 
-  final Team team;
+  final MyTeam team;
 
   @override
   State<_TeamList> createState() => _TeamListState();
@@ -139,10 +139,10 @@ class _TeamListState extends State<_TeamList> {
   Widget build(BuildContext context) {
     final team = widget.team;
     final q = _query.trim().toLowerCase();
-    bool matches(TeamMember m) => q.isEmpty || m.searchText.contains(q);
+    bool matches(MyTeamMember m) => q.isEmpty || m.searchText.contains(q);
     final direct = team.directReports.where(matches).toList();
     final indirect =
-        _directOnly ? <TeamMember>[] : team.indirect.where(matches).toList();
+        _directOnly ? <MyTeamMember>[] : team.indirect.where(matches).toList();
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -222,7 +222,7 @@ class _TeamListState extends State<_TeamList> {
 class _MemberTile extends StatelessWidget {
   const _MemberTile({required this.member});
 
-  final TeamMember member;
+  final MyTeamMember member;
 
   @override
   Widget build(BuildContext context) {

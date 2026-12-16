@@ -1,7 +1,7 @@
 import 'package:doc_approval/core/errors/api_failure.dart';
-import 'package:doc_approval/features/team/data/team_repository.dart';
-import 'package:doc_approval/features/team/domain/team.dart';
-import 'package:doc_approval/features/team/presentation/screens/my_team_screen.dart';
+import 'package:doc_approval/features/my_team/data/my_team_repository.dart';
+import 'package:doc_approval/features/my_team/domain/my_team.dart';
+import 'package:doc_approval/features/my_team/presentation/screens/my_team_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,7 +43,7 @@ const _payload = {
   ],
 };
 
-Future<void> _pump(WidgetTester tester, Future<Team> Function() load) {
+Future<void> _pump(WidgetTester tester, Future<MyTeam> Function() load) {
   return tester.pumpWidget(
     ProviderScope(
       overrides: [myTeamProvider.overrideWith((ref) => load())],
@@ -53,9 +53,9 @@ Future<void> _pump(WidgetTester tester, Future<Team> Function() load) {
 }
 
 void main() {
-  group('Team.fromJson', () {
+  group('MyTeam.fromJson', () {
     test('separates direct reports from the rest of the scope', () {
-      final team = Team.fromJson(_payload);
+      final team = MyTeam.fromJson(_payload);
 
       expect(team.unitName, 'قسم النقدية');
       expect(team.directReports.map((m) => m.id), [9, 12]);
@@ -66,7 +66,7 @@ void main() {
     });
 
     test('someone who manages no unit gets an empty team', () {
-      final team = Team.fromJson({'unit': null, 'members': []});
+      final team = MyTeam.fromJson({'unit': null, 'members': []});
 
       expect(team.unitName, isNull);
       expect(team.members, isEmpty);
@@ -76,7 +76,7 @@ void main() {
   group('MyTeamScreen', () {
     testWidgets('shows direct reports, then the rest with whom they report to',
         (tester) async {
-      await _pump(tester, () async => Team.fromJson(_payload));
+      await _pump(tester, () async => MyTeam.fromJson(_payload));
       await tester.pumpAndSettle();
 
       expect(find.text('3 ضمن نطاق إشرافك · 2 يتبعونك مباشرة'), findsOneWidget);
@@ -92,7 +92,7 @@ void main() {
     });
 
     testWidgets('narrows to direct reports, and by search', (tester) async {
-      await _pump(tester, () async => Team.fromJson(_payload));
+      await _pump(tester, () async => MyTeam.fromJson(_payload));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('team-filter-direct')));
@@ -111,7 +111,7 @@ void main() {
     testWidgets('explains an empty team', (tester) async {
       await _pump(
         tester,
-        () async => Team.fromJson({'unit': null, 'members': []}),
+        () async => MyTeam.fromJson({'unit': null, 'members': []}),
       );
       await tester.pumpAndSettle();
 

@@ -219,7 +219,7 @@ class AttendanceScreen extends ConsumerWidget {
                       const SizedBox(height: 12),
                       OutlinedButton.icon(
                         key: const Key('open-my-team'),
-                        onPressed: () => context.push('/team'),
+                        onPressed: () => context.push('/my-team'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.primary,
                           side: const BorderSide(color: AppColors.border),
