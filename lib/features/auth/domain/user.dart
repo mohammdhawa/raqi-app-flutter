@@ -7,10 +7,15 @@ class DirectManager {
     required this.name,
     this.unitType,
     this.unitName,
+    this.canApproveLeave = false,
   });
 
   final int id;
   final String name;
+
+  /// Whether the leave rules accept this person as an approver (the manager
+  /// and chief roles). Only then is a new leave request pre-filled with them.
+  final bool canApproveLeave;
 
   /// `office`, `section`, `department` or `general_management`: the unit
   /// whose manager this is.
@@ -37,6 +42,7 @@ class DirectManager {
       name: name,
       unitType: unit is Map ? unit['type'] as String? : null,
       unitName: unit is Map ? unit['name'] as String? : null,
+      canApproveLeave: json['can_approve_leave'] == true,
     );
   }
 
@@ -44,6 +50,7 @@ class DirectManager {
         'id': id,
         'name': name,
         'unit': {'type': unitType, 'name': unitName},
+        'can_approve_leave': canApproveLeave,
       };
 }
 

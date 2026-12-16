@@ -62,6 +62,7 @@ void main() {
       final user = User.fromJson(_me(directManager: {
         'id': 4,
         'name': 'مدير القسم',
+        'can_approve_leave': true,
         'unit': {'type': 'section', 'name': 'قسم النقدية'},
       }));
 
@@ -70,6 +71,7 @@ void main() {
       expect(restored.directManager?.id, 4);
       expect(restored.directManager?.unitType, 'section');
       expect(restored.directManager?.unitName, 'قسم النقدية');
+      expect(restored.directManager?.canApproveLeave, isTrue);
       expect(restored.copyWith(sessionStale: true).directManager?.id, 4);
     });
 

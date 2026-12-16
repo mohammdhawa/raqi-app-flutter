@@ -221,6 +221,68 @@ void main() {
       );
     });
 
+    Future<void> pumpFormFor(WidgetTester tester, User user) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            currentUserProvider.overrideWith((ref) => user),
+            leaveManagersProvider.overrideWith(
+              (ref) async => const [LeaveManager(id: 7, name: 'سعاد')],
+            ),
+            leaveTypesProvider.overrideWith((ref) async => const []),
+            leaveBalanceProvider.overrideWith(
+              (ref) async => const LeaveBalance(
+                year: 2026,
+                allocatedDays: 21,
+                usedDays: 0,
+                remainingDays: 21,
+              ),
+            ),
+          ],
+          child: const MaterialApp(home: LeaveRequestFormScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the form opens with the direct manager as the only approver',
+        (tester) async {
+      await pumpFormFor(
+        tester,
+        const User(
+          id: 99,
+          name: 'الموظف',
+          directManager: DirectManager(
+            id: 7,
+            name: 'سعاد',
+            unitType: 'section',
+            unitName: 'قسم النقدية',
+            canApproveLeave: true,
+          ),
+        ),
+      );
+
+      final row = find.byKey(const ValueKey('leave-approver-7'));
+      await tester.ensureVisible(row);
+      expect(row, findsOneWidget);
+      expect(find.byIcon(Icons.drag_handle), findsOneWidget);
+    });
+
+    testWidgets(
+        'a direct manager the leave rules do not accept is not filled in',
+        (tester) async {
+      await pumpFormFor(
+        tester,
+        const User(
+          id: 99,
+          name: 'الموظف',
+          directManager: DirectManager(id: 7, name: 'سعاد'),
+        ),
+      );
+
+      expect(find.byKey(const ValueKey('leave-approver-7')), findsNothing);
+    });
+
     testWidgets('a pending tile shows the current step and total',
         (tester) async {
       final request = LeaveRequest(
