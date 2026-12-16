@@ -1,3 +1,52 @@
+/// Who a user reports to, as the server works it out from where they sit:
+/// the manager of their office, else their section, else their department.
+/// A unit's own manager reports to the manager of the unit above it.
+class DirectManager {
+  const DirectManager({
+    required this.id,
+    required this.name,
+    this.unitType,
+    this.unitName,
+  });
+
+  final int id;
+  final String name;
+
+  /// `office`, `section`, `department` or `general_management`: the unit
+  /// whose manager this is.
+  final String? unitType;
+  final String? unitName;
+
+  /// «مدير القسم», «مدير المكتب»… — what this person is to the user.
+  String get title => switch (unitType) {
+        'office' => 'مدير المكتب',
+        'section' => 'مدير القسم',
+        'department' => 'مدير الإدارة',
+        'general_management' => 'المدير العام',
+        _ => 'المدير المباشر',
+      };
+
+  static DirectManager? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final name = json['name'];
+    if (id is! int || name is! String) return null;
+    final unit = json['unit'];
+    return DirectManager(
+      id: id,
+      name: name,
+      unitType: unit is Map ? unit['type'] as String? : null,
+      unitName: unit is Map ? unit['name'] as String? : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'unit': {'type': unitType, 'name': unitName},
+      };
+}
+
 /// Authenticated user. Returned by the login endpoint and embedded in
 /// document/workflow responses.
 class User {
@@ -13,6 +62,7 @@ class User {
     this.officeName,
     this.managedUnitLabel,
     this.managedUnitName,
+    this.directManager,
     this.attendanceCheck = false,
     this.canViewAttendance = false,
     this.sessionStale = false,
@@ -37,6 +87,10 @@ class User {
   final String? managedUnitName;
 
   bool get isDesignatedUnitManager => managedUnitName != null;
+
+  /// Who this user reports to; null for the General Manager, or when the
+  /// server has no one above them (or is older than `direct_manager`).
+  final DirectManager? directManager;
 
   /// Whether this user is gated into the attendance check-in/out flow
   /// (`attendance_check` on the backend — required for `/api/attendance/*`).
@@ -86,6 +140,7 @@ class User {
       officeName: office?['name'] as String?,
       managedUnitLabel: managed?['label'] as String?,
       managedUnitName: managed?['name'] as String?,
+      directManager: DirectManager.fromJson(json['direct_manager']),
       attendanceCheck: (json['attendance_check'] as bool?) ?? false,
       canViewAttendance: (json['can_view_attendance'] as bool?) ?? false,
     );
@@ -103,6 +158,7 @@ class User {
         if (officeName != null) 'office': {'name': officeName},
         if (managedUnitName != null)
           'managed_unit': {'label': managedUnitLabel, 'name': managedUnitName},
+        if (directManager != null) 'direct_manager': directManager!.toJson(),
         'attendance_check': attendanceCheck,
         'can_view_attendance': canViewAttendance,
       };
@@ -119,6 +175,7 @@ class User {
         officeName: officeName,
         managedUnitLabel: managedUnitLabel,
         managedUnitName: managedUnitName,
+        directManager: directManager,
         attendanceCheck: attendanceCheck,
         canViewAttendance: canViewAttendance,
         sessionStale: sessionStale ?? this.sessionStale,

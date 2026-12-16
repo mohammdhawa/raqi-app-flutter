@@ -9,6 +9,7 @@ import '../../../../core/validation/approver_validation.dart';
 import '../../../../core/widgets/approver_picker_sheet.dart';
 import '../../../../core/widgets/reorderable_approver_list.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../auth/presentation/widgets/direct_manager_card.dart';
 import '../../data/leave_repository.dart';
 import '../../domain/leave.dart';
 import '../providers/leave_providers.dart';
@@ -529,6 +530,7 @@ class _LeaveRequestFormScreenState
                   onReorder: _reorderApprovers,
                 ),
                 _ManagersHint(errorText: _fieldErrors?['approver_ids']?.first),
+                const DirectManagerCard(compact: true),
 
                 if (_formError != null) ...[
                   const SizedBox(height: 16),
