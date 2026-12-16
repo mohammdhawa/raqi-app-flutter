@@ -1,7 +1,8 @@
 /// One day of the team's attendance, as a manager or HR sees it: who is in,
 /// who is missing, who is on leave. Built from `GET /attendance/report` and
 /// `GET /attendance/absent-today` for the same date; the backend scopes both
-/// to the viewer's reach (managers and chiefs see their own department).
+/// to the viewer's reach: admins, HR and the General Manager see everyone,
+/// other managers the unit they run and every unit below it.
 class TeamDay {
   const TeamDay({
     required this.date,

@@ -53,6 +53,33 @@ Future<PendingAttendanceRecord?> captureWithDraft({
   }
 }
 
+/// The live (geographic attendance) counterpart of [captureWithDraft]: the
+/// photo is submitted straight to the server by [submit] instead of queued.
+///
+/// The draft (marked `online`) still goes down before the camera opens, so a
+/// process the OS kills mid-camera leads, at the next start, to a "please
+/// retry" notice rather than silence. It is cleared once the camera returns:
+/// from then on the capture is in this process's hands, and the request id
+/// makes any re-send harmless. Returns null when the employee cancelled the
+/// camera, otherwise whatever [submit] returns.
+Future<T?> captureLiveWithDraft<T>({
+  required AttendanceLocalDb db,
+  required AttendanceCaptureDraft draft,
+  required Future<String?> Function() captureSelfie,
+  required Future<T> Function(String selfiePath) submit,
+}) async {
+  assert(draft.online, 'a live capture needs an online draft');
+  await db.saveCaptureDraft(draft);
+  String? selfiePath;
+  try {
+    selfiePath = await captureSelfie();
+  } finally {
+    await _clearDraftQuietly(db, draft);
+  }
+  if (selfiePath == null) return null;
+  return submit(selfiePath);
+}
+
 /// A failed clear must not turn a queued capture into a reported failure; the
 /// leftover draft is resolved by the next startup's recovery instead.
 Future<void> _clearDraftQuietly(

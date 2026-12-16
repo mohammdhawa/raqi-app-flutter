@@ -219,6 +219,16 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
     // the push may have arrived while it was closed. Refetch today's records
     // before opening the screen, forced past the same-day guard, so the
     // check-in button is back by the time the employee gets there.
+    // A justification's confirmation or decision opens «تبريراتي». An
+    // approval may have added a record to today, so refetch first.
+    if (notification.type == NotificationType.attendanceJustification) {
+      if (ref.exists(attendanceControllerProvider)) {
+        ref.read(attendanceControllerProvider.notifier).reload();
+      }
+      if (mounted) context.push('/attendance/justifications');
+      return;
+    }
+
     if (notification.type == NotificationType.attendanceRejected) {
       if (ref.exists(attendanceControllerProvider)) {
         ref.read(attendanceControllerProvider.notifier).reload();
@@ -616,6 +626,11 @@ class _TypeIcon extends StatelessWidget {
           AppColors.rejected,
           Icons.gpp_bad_outlined,
         ),
+      NotificationType.attendanceJustification => (
+          AppColors.accentSoft,
+          AppColors.primary,
+          Icons.fact_check_outlined,
+        ),
       NotificationType.broadcast => (
           AppColors.accentSoft,
           AppColors.primary,
@@ -678,6 +693,11 @@ class _StatusChip extends StatelessWidget {
           'تسجيل مرفوض',
           AppColors.rejectedText,
           AppColors.rejectedBg,
+        ),
+      NotificationType.attendanceJustification => (
+          'تبرير حضور',
+          AppColors.primary,
+          AppColors.accentSoft,
         ),
       NotificationType.broadcast => (
           'تعميم',

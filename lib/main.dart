@@ -178,6 +178,15 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
       return;
     }
 
+    // HR approved a justification: the attempt is now a record — and a
+    // check-out held behind it may be too — so today's screen must refetch.
+    if (type == 'attendance_justification_approved') {
+      if (ref.exists(attendanceControllerProvider)) {
+        ref.read(attendanceControllerProvider.notifier).reload();
+      }
+      return;
+    }
+
     // HR filed an excuse on the employee's behalf. The leave list gains a row
     // they never submitted, so refresh it either way — but only re-read the
     // balance when the excuse actually cost them days. `deducts_balance`
@@ -225,6 +234,14 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
             '${date.day.toString().padLeft(2, '0')}';
         router.push('/attendance/history?date=$ymd');
       }
+      return;
+    }
+
+    // A justification's confirmation or HR's decision opens «تبريراتي».
+    if (data['type'] case 'attendance_justification_submitted' ||
+        'attendance_justification_approved' ||
+        'attendance_justification_rejected') {
+      router.push('/attendance/justifications');
       return;
     }
 

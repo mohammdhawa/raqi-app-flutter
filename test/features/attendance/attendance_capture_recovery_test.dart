@@ -86,6 +86,7 @@ void main() {
     String operationId = 'op-1',
     int user = userId,
     AttendanceType type = AttendanceType.checkOut,
+    bool online = false,
   }) =>
       AttendanceCaptureDraft(
         operationId: operationId,
@@ -94,6 +95,7 @@ void main() {
         latitude: 33.51,
         longitude: 36.29,
         cameraOpenedAt: openedAt,
+        online: online,
       );
 
   Directory tempDir(String prefix) {
@@ -227,6 +229,72 @@ void main() {
     });
   });
 
+  group('captureLiveWithDraft (geographic attendance)', () {
+    test(
+        'the draft is on disk while the camera is open and gone before the '
+        'photo is submitted', () async {
+      final db = _FakeLocalDb();
+      AttendanceCaptureDraft? draftWhenCameraOpened;
+      AttendanceCaptureDraft? draftWhenSubmitted = draftFor();
+      String? submitted;
+
+      final result = await captureLiveWithDraft<String>(
+        db: db,
+        draft: draftFor(operationId: 'op-live', online: true),
+        captureSelfie: () async {
+          draftWhenCameraOpened = db.draft;
+          return '/cache/selfie.jpg';
+        },
+        submit: (path) async {
+          draftWhenSubmitted = db.draft;
+          submitted = path;
+          return 'answer';
+        },
+      );
+
+      expect(draftWhenCameraOpened?.operationId, 'op-live');
+      expect(draftWhenCameraOpened?.online, isTrue);
+      expect(draftWhenSubmitted, isNull);
+      expect(submitted, '/cache/selfie.jpg');
+      expect(result, 'answer');
+      // Nothing is queued: a live capture never touches the offline queue.
+      expect(db.rows, isEmpty);
+    });
+
+    test('a cancelled camera submits nothing and clears the draft', () async {
+      final db = _FakeLocalDb();
+      var submittedAny = false;
+
+      final result = await captureLiveWithDraft<String>(
+        db: db,
+        draft: draftFor(online: true),
+        captureSelfie: () async => null,
+        submit: (_) async {
+          submittedAny = true;
+          return 'x';
+        },
+      );
+
+      expect(result, isNull);
+      expect(submittedAny, isFalse);
+      expect(db.draft, isNull);
+    });
+
+    test('a camera error still clears the draft', () async {
+      final db = _FakeLocalDb();
+      await expectLater(
+        captureLiveWithDraft<String>(
+          db: db,
+          draft: draftFor(online: true),
+          captureSelfie: () async => throw PlatformException(code: 'no_cam'),
+          submit: (_) async => 'x',
+        ),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(db.draft, isNull);
+    });
+  });
+
   group('AttendanceCaptureRecovery (startup, after a kill)', () {
     ({
       ProviderContainer container,
@@ -294,6 +362,23 @@ void main() {
 
     AttendanceCaptureNotice? notice(ProviderContainer c) =>
         c.read(attendanceCaptureNoticeProvider);
+
+    test(
+        'a live capture killed mid-camera is never queued offline — the '
+        'employee is asked to retry', () async {
+      final photo = cachedPhoto();
+      final h = harness(lost: lostPhoto(photo));
+      h.db.draft = draftFor(operationId: 'op-live', online: true);
+
+      await recover(h.container);
+
+      expect(h.db.rows, isEmpty);
+      expect(h.db.draft, isNull);
+      expect(h.sync.syncCalls, 0);
+      expect(notice(h.container)?.outcome, AttendanceCaptureOutcome.incomplete);
+      // The face photo does not linger in the picker cache either.
+      expect(File(photo).existsSync(), isFalse);
+    });
 
     test(
         'matching draft + recovered photo queues exactly one record with the '

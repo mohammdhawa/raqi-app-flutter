@@ -6,6 +6,8 @@ import 'package:intl/intl.dart';
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/network/api_client.dart';
+import '../domain/attendance_geo.dart';
+import '../domain/attendance_justification.dart';
 import '../domain/attendance_record.dart';
 import '../domain/pending_attendance_record.dart';
 
@@ -154,6 +156,70 @@ class AttendanceRepository {
     return AttendanceSyncResult.fromJson(response.data!);
   }
 
+  /// `GET /attendance/context` — the geographic attendance policy for the
+  /// signed-in employee. A server that predates it (404) answers with the
+  /// classic policy; any other failure is thrown for the caller to decide.
+  Future<AttendanceContext> context() async {
+    try {
+      final response = await _run(
+          () => _api.dio.get<Map<String, dynamic>>('/attendance/context'));
+      final body = response.data?['context'];
+      return body is Map<String, dynamic>
+          ? AttendanceContext.fromJson(body)
+          : AttendanceContext.legacy;
+    } on ApiFailure catch (e) {
+      if (e.statusCode == 404) return AttendanceContext.legacy;
+      rethrow;
+    }
+  }
+
+  /// `POST /attendance/attempts` — one live check-in/out, judged and stamped
+  /// by the server. Never throws for an HTTP answer: every response, and the
+  /// lack of one, is classified into an [AttendanceAttemptOutcome].
+  Future<AttendanceAttemptOutcome> submitAttempt({
+    required AttendanceType type,
+    required String clientRequestId,
+    required File selfie,
+    GeoReading? reading,
+    GeoReadingError? readingError,
+    String? appVersion,
+    DateTime Function() now = DateTime.now,
+  }) async {
+    final form = FormData.fromMap({
+      'type': type.apiValue,
+      'client_request_id': clientRequestId,
+      'source': 'app',
+      if (appVersion != null) 'app_version': appVersion,
+      if (reading != null) ...{
+        'latitude': reading.latitude,
+        'longitude': reading.longitude,
+        'accuracy_m': reading.accuracyMeters.toStringAsFixed(1),
+        'fix_age_s': reading.ageSeconds(now()),
+        'is_mocked': reading.isMocked ? 1 : 0,
+      } else
+        'location_error':
+            (readingError ?? GeoReadingError.unavailable).apiValue,
+      'selfie': await MultipartFile.fromFile(
+        selfie.path,
+        filename: selfie.path.split(Platform.pathSeparator).last,
+      ),
+    });
+
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '/attendance/attempts',
+        data: form,
+        options: Options(contentType: 'multipart/form-data'),
+      );
+      return classifyAttemptResponse(response.statusCode, response.data,
+          type: type);
+    } on DioException catch (e) {
+      final response = e.response;
+      return classifyAttemptResponse(response?.statusCode, response?.data,
+          type: type);
+    }
+  }
+
   /// `GET /attendance/my-records?date=&from=&to=&rejected=&page=`
   ///
   /// [rejected] narrows to rows HR refused (`true`) or to the ones still
@@ -179,6 +245,46 @@ class AttendanceRepository {
         ));
     return AttendanceRecordsPage.fromJson(response.data!);
   }
+
+  /// `POST /attendance/attempts/{id}/justification` — multipart when there
+  /// is an attachment. Throws [ApiFailure]: 409 already justified, 422 not
+  /// justifiable / window closed / invalid input.
+  Future<AttendanceJustification> submitJustification({
+    required int attemptId,
+    required String category,
+    required String explanation,
+    File? attachment,
+    String? attachmentName,
+  }) =>
+      _run(() async {
+        final form = FormData.fromMap({
+          'category': category,
+          'explanation': explanation.trim(),
+          if (attachment != null)
+            'attachment': await MultipartFile.fromFile(
+              attachment.path,
+              filename: attachmentName ??
+                  attachment.path.split(Platform.pathSeparator).last,
+            ),
+        });
+        final response = await _api.dio.post<Map<String, dynamic>>(
+          '/attendance/attempts/$attemptId/justification',
+          data: form,
+          options: Options(contentType: 'multipart/form-data'),
+        );
+        return AttendanceJustification.fromJson(
+            response.data!['justification'] as Map<String, dynamic>);
+      });
+
+  /// `GET /attendance/my-justifications` — newest first.
+  Future<JustificationsPage> myJustifications({int page = 1}) =>
+      _run(() async {
+        final response = await _api.dio.get<Map<String, dynamic>>(
+          '/attendance/my-justifications',
+          queryParameters: {'page': page},
+        );
+        return JustificationsPage.fromJson(response.data!);
+      });
 
   String _formatDate(DateTime date) => DateFormat('yyyy-MM-dd').format(date);
 }

@@ -114,6 +114,10 @@ enum NotificationType {
   /// employee is expected to record it again. Distinct from
   /// [attendanceCheckoutReminder]: that one nudges, this one invalidates.
   attendanceRejected,
+
+  /// A justification of a refused attendance attempt: the confirmation that
+  /// it was sent, HR's approval or HR's rejection. All three open «تبريراتي».
+  attendanceJustification,
   broadcast,
   general;
 
@@ -143,6 +147,10 @@ enum NotificationType {
         return NotificationType.attendanceCheckoutReminder;
       case 'attendance_rejected':
         return NotificationType.attendanceRejected;
+      case 'attendance_justification_submitted':
+      case 'attendance_justification_approved':
+      case 'attendance_justification_rejected':
+        return NotificationType.attendanceJustification;
       case 'broadcast':
         return NotificationType.broadcast;
       case 'general':
