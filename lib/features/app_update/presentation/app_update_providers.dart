@@ -1,14 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/providers/app_info_provider.dart';
 import '../data/app_update_repository.dart';
 import '../domain/app_release.dart';
 
-/// The installed build against the published release. Checked once per launch
-/// (and again on demand from the About screen via `ref.invalidate`).
+/// The installed build against the published release. Checked at launch,
+/// again whenever the app returns to the foreground ([onAppResumed]), and on
+/// demand from the About screen.
 ///
 /// Never errors: any failure — offline, timeout, server error — resolves to
 /// [AppUpToDate], so the update check can never lock the app.
@@ -26,34 +26,19 @@ final appUpdateStatusProvider = FutureProvider<AppUpdateStatus>((ref) async {
   }
 });
 
-/// The `latest_build` whose "update available" banner the user dismissed.
-/// The banner comes back when a newer build is published.
-class DismissedUpdateBuild extends AsyncNotifier<int?> {
-  static const _key = 'app_update_dismissed_build';
+/// Whether the user closed the "update available" banner. In memory only:
+/// closing it means "not now", so it comes back the next time the app is
+/// opened — a fresh launch, or a return from the background, where
+/// [onAppResumed] clears it.
+final updateBannerDismissedProvider = StateProvider<bool>((ref) => false);
 
-  @override
-  Future<int?> build() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getInt(_key);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> dismiss(int build) async {
-    state = AsyncData(build);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(_key, build);
-    } catch (_) {
-      // Remembered for this session only.
-    }
-  }
+/// Called when the app returns to the foreground: bring a closed banner back
+/// and ask the server again, so a release published while the app sat in
+/// the background is noticed without a full restart.
+void onAppResumed(WidgetRef ref) {
+  ref.read(updateBannerDismissedProvider.notifier).state = false;
+  ref.invalidate(appUpdateStatusProvider);
 }
-
-final dismissedUpdateBuildProvider =
-    AsyncNotifierProvider<DismissedUpdateBuild, int?>(DismissedUpdateBuild.new);
 
 /// Opens the download page in the phone's browser. Returns false when no
 /// browser could take it, so the caller can show the link instead.

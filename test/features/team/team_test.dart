@@ -297,8 +297,8 @@ void main() {
     testWidgets('counts each tab and lists who is in', (tester) async {
       await pump(tester, user: hr);
 
-      expect(find.text('حاضرون (2)'), findsOneWidget);
-      expect(find.text('غائبون (1)'), findsOneWidget);
+      expect(find.text('الحضور (2)'), findsOneWidget);
+      expect(find.text('الغياب (1)'), findsOneWidget);
       expect(find.text('في إجازة (2)'), findsOneWidget);
       expect(find.text('تنبيهات (1)'), findsOneWidget);
       expect(find.text('Ali'), findsOneWidget);
