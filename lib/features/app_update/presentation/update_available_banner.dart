@@ -7,7 +7,8 @@ import 'app_update_providers.dart';
 import 'update_required_screen.dart' show openDownloadPageOrShowLink;
 
 /// "A new version is available" strip for the home screens. Hidden when the
-/// app is current, the check failed, or the user dismissed this build.
+/// app is current or the check failed; closing it hides it until the app is
+/// next opened.
 class UpdateAvailableBanner extends ConsumerWidget {
   const UpdateAvailableBanner({super.key});
 
@@ -17,11 +18,7 @@ class UpdateAvailableBanner extends ConsumerWidget {
     if (status is! AppUpdateAvailable) return const SizedBox.shrink();
 
     final release = status.release;
-    final dismissed = ref.watch(dismissedUpdateBuildProvider);
-    // Wait for the stored dismissal before showing, so a dismissed banner
-    // doesn't flash on every launch.
-    if (dismissed.isLoading) return const SizedBox.shrink();
-    if (dismissed.valueOrNull == release.latestBuild) {
+    if (ref.watch(updateBannerDismissedProvider)) {
       return const SizedBox.shrink();
     }
 
@@ -59,9 +56,8 @@ class UpdateAvailableBanner extends ConsumerWidget {
               tooltip: 'لاحقاً',
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.close, size: 18, color: AppColors.text3),
-              onPressed: () => ref
-                  .read(dismissedUpdateBuildProvider.notifier)
-                  .dismiss(release.latestBuild),
+              onPressed: () =>
+                  ref.read(updateBannerDismissedProvider.notifier).state = true,
             ),
           ],
         ),

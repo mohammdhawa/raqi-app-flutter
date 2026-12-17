@@ -180,8 +180,8 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
               unselectedLabelColor: AppColors.text3,
               indicatorColor: AppColors.accent,
               tabs: [
-                _CountTab('حاضرون', day?.present.length),
-                _CountTab('غائبون', day?.absentTotal),
+                _CountTab('الحضور', day?.present.length),
+                _CountTab('الغياب', day?.absentTotal),
                 _CountTab('في إجازة', day?.away.length),
                 _CountTab('تنبيهات', day?.flagged.length),
               ],
@@ -217,7 +217,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                           .map((m) => _AbsentTile(member: m))
                           .toList(),
                       empty: day.workingDay
-                          ? 'لا يوجد غائبون.'
+                          ? 'لا يوجد غياب.'
                           : 'لا غياب في يوم العطلة.',
                       footer: day.absentTotal > day.absent.length
                           ? 'يظهر ${day.absent.length} من ${day.absentTotal}. '
