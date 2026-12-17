@@ -70,6 +70,7 @@ class User {
     this.managedUnitLabel,
     this.managedUnitName,
     this.directManager,
+    this.leaveApprovers,
     this.attendanceCheck = false,
     this.canViewAttendance = false,
     this.permissions,
@@ -99,6 +100,23 @@ class User {
   /// Who this user reports to; null for the General Manager, or when the
   /// server has no one above them (or is older than `direct_manager`).
   final DirectManager? directManager;
+
+  /// The fixed approval chain of this user's leave requests, in order, as
+  /// the server works it out (`leave_approvers`): the direct manager and,
+  /// when they are below department level, the department's manager. Empty
+  /// when the user picks the chain; null when the server is older than the
+  /// field — see [fixedLeaveApprovers].
+  final List<DirectManager>? leaveApprovers;
+
+  /// The approvers a new leave request goes to, unchangeably; empty when the
+  /// user picks them. A server older than `leave_approvers` fixed the chain
+  /// to the direct manager alone, when the leave rules accepted them.
+  List<DirectManager> get fixedLeaveApprovers {
+    final chain = leaveApprovers;
+    if (chain != null) return chain;
+    final manager = directManager;
+    return manager != null && manager.canApproveLeave ? [manager] : const [];
+  }
 
   /// Whether this user is gated into the attendance check-in/out flow
   /// (`attendance_check` on the backend — required for `/api/attendance/*`).
@@ -169,6 +187,13 @@ class User {
       managedUnitLabel: managed?['label'] as String?,
       managedUnitName: managed?['name'] as String?,
       directManager: DirectManager.fromJson(json['direct_manager']),
+      leaveApprovers: json['leave_approvers'] is List
+          ? [
+              for (final entry in json['leave_approvers'] as List)
+                if (DirectManager.fromJson(entry) case final approver?)
+                  approver,
+            ]
+          : null,
       attendanceCheck: (json['attendance_check'] as bool?) ?? false,
       canViewAttendance: (json['can_view_attendance'] as bool?) ?? false,
       permissions: json['permissions'] is List
@@ -190,6 +215,8 @@ class User {
         if (managedUnitName != null)
           'managed_unit': {'label': managedUnitLabel, 'name': managedUnitName},
         if (directManager != null) 'direct_manager': directManager!.toJson(),
+        if (leaveApprovers != null)
+          'leave_approvers': [for (final a in leaveApprovers!) a.toJson()],
         'attendance_check': attendanceCheck,
         'can_view_attendance': canViewAttendance,
         if (permissions != null) 'permissions': permissions!.toList()..sort(),
@@ -208,6 +235,7 @@ class User {
         managedUnitLabel: managedUnitLabel,
         managedUnitName: managedUnitName,
         directManager: directManager,
+        leaveApprovers: leaveApprovers,
         attendanceCheck: attendanceCheck,
         canViewAttendance: canViewAttendance,
         permissions: permissions,

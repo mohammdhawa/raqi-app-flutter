@@ -46,10 +46,11 @@ class _LeaveRequestFormScreenState
   LeaveType? _leaveType;
   final List<LeaveManager> _approvers = [];
 
-  /// The direct manager, when the leave rules accept them: the request goes
-  /// to them alone and the employee cannot change that (the server refuses
-  /// any other chain). Null means the employee picks the chain.
-  DirectManager? _lockedApprover;
+  /// The fixed chain, in order: the direct manager and, when they are below
+  /// department level, then the department's manager. The employee cannot
+  /// change it (the server refuses any other chain). Empty means the employee
+  /// picks the chain.
+  List<DirectManager> _lockedApprovers = const [];
 
   bool _isSubmitting = false;
   String? _formError;
@@ -63,12 +64,18 @@ class _LeaveRequestFormScreenState
   @override
   void initState() {
     super.initState();
-    // The direct manager is the whole chain: the first and last approver,
-    // fixed. Only without one who can approve leave does the employee choose.
-    final manager = ref.read(currentUserProvider)?.directManager;
-    if (manager != null && manager.canApproveLeave) {
-      _lockedApprover = manager;
-      _approvers.add(LeaveManager(id: manager.id, name: manager.name));
+    // The chain is fixed by the server: the direct manager, then the
+    // department's manager when the direct manager is below department level.
+    // Only without a direct manager who can approve leave does the employee
+    // choose.
+    final chain =
+        ref.read(currentUserProvider)?.fixedLeaveApprovers ?? const [];
+    if (chain.isNotEmpty) {
+      _lockedApprovers = chain;
+      _approvers.addAll([
+        for (final approver in chain)
+          LeaveManager(id: approver.id, name: approver.name),
+      ]);
     }
   }
 
@@ -540,9 +547,9 @@ class _LeaveRequestFormScreenState
                   label: 'سلسلة الموافقة',
                   required: true,
                 ),
-                if (_lockedApprover != null)
-                  _LockedApprover(
-                    manager: _lockedApprover!,
+                if (_lockedApprovers.isNotEmpty)
+                  _LockedApprovers(
+                    managers: _lockedApprovers,
                     errorText: _fieldErrors?['approver_ids']?.first,
                   )
                 else ...[
@@ -1064,13 +1071,56 @@ class _ApproversField extends StatelessWidget {
   }
 }
 
-/// The chain when it is fixed: the direct manager, with no handle, remove or
-/// edit control, and a line saying why it cannot be changed.
-class _LockedApprover extends StatelessWidget {
-  const _LockedApprover({required this.manager, this.errorText});
+/// The chain when it is fixed: each approver in order, with no handle,
+/// remove or edit control, and a line saying why it cannot be changed.
+class _LockedApprovers extends StatelessWidget {
+  const _LockedApprovers({required this.managers, this.errorText});
+
+  final List<DirectManager> managers;
+  final String? errorText;
+
+  String get _explanation => managers.length == 1
+      ? 'يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد.'
+      : 'يُرسل الطلب إلى مديرك المباشر ثم إلى ${managers[1].title} للموافقة، '
+          'ولا يمكن تغيير المعتمدين.';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, manager) in managers.indexed) ...[
+          if (index > 0) const SizedBox(height: 8),
+          _LockedApproverRow(
+            manager: manager,
+            step: index + 1,
+            hasError: errorText != null,
+          ),
+        ],
+        const SizedBox(height: 6),
+        Text(
+          errorText ?? _explanation,
+          style: TextStyle(
+            fontSize: 11,
+            color: errorText == null ? AppColors.text2 : AppColors.rejected,
+            fontWeight: errorText == null ? FontWeight.normal : FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LockedApproverRow extends StatelessWidget {
+  const _LockedApproverRow({
+    required this.manager,
+    required this.step,
+    required this.hasError,
+  });
 
   final DirectManager manager;
-  final String? errorText;
+  final int step;
+  final bool hasError;
 
   @override
   Widget build(BuildContext context) {
@@ -1080,79 +1130,64 @@ class _LockedApprover extends StatelessWidget {
             manager.unitType == 'general_management'
         ? manager.title
         : '${manager.title} · $unit';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          key: ValueKey('leave-approver-${manager.id}'),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(
-              color: errorText == null ? AppColors.border : AppColors.rejected,
-              width: errorText == null ? 1 : 1.5,
+    return Container(
+      key: ValueKey('leave-approver-${manager.id}'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: hasError ? AppColors.rejected : AppColors.border,
+          width: hasError ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: const BoxDecoration(
+              color: AppColors.primary,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              '$step',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+              ),
             ),
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const Text(
-                  '1',
-                  style: TextStyle(
-                    color: Colors.white,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  manager.name,
+                  style: const TextStyle(
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    fontSize: 12,
+                    color: AppColors.text,
                   ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      manager.name,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.text2,
-                      ),
-                    ),
-                  ],
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.text2,
+                  ),
                 ),
-              ),
-              const Icon(Icons.lock_outline, size: 18, color: AppColors.text3),
-            ],
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          errorText ??
-              'يُرسل الطلب إلى مديرك المباشر للموافقة، ولا يمكن تغيير المعتمد.',
-          style: TextStyle(
-            fontSize: 11,
-            color: errorText == null ? AppColors.text2 : AppColors.rejected,
-            fontWeight: errorText == null ? FontWeight.normal : FontWeight.w600,
-          ),
-        ),
-      ],
+          const Icon(Icons.lock_outline, size: 18, color: AppColors.text3),
+        ],
+      ),
     );
   }
 }

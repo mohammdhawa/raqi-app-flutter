@@ -29,6 +29,58 @@ Future<void> _pump(WidgetTester tester, User user, {bool compact = false}) {
 }
 
 void main() {
+  group('User.fixedLeaveApprovers', () {
+    Map<String, dynamic> approver(int id, String type) => {
+          'id': id,
+          'name': 'مدير $id',
+          'can_approve_leave': true,
+          'unit': {'type': type, 'name': 'وحدة $id'},
+        };
+
+    test('reads the chain in order and keeps it through the cache', () {
+      final user = User.fromJson({
+        ..._me(directManager: approver(4, 'section')),
+        'leave_approvers': [
+          approver(4, 'section'),
+          approver(9, 'department'),
+        ],
+      });
+
+      expect(user.fixedLeaveApprovers.map((a) => a.id), [4, 9]);
+      expect(user.fixedLeaveApprovers.last.title, 'مدير الإدارة');
+
+      final restored = User.fromJson(user.toJson());
+      expect(restored.fixedLeaveApprovers.map((a) => a.id), [4, 9]);
+      expect(
+        restored.copyWith(sessionStale: true).fixedLeaveApprovers.length,
+        2,
+      );
+    });
+
+    test('an empty chain means the user picks it', () {
+      final user = User.fromJson({
+        ..._me(directManager: approver(4, 'section')),
+        'leave_approvers': const [],
+      });
+      expect(user.fixedLeaveApprovers, isEmpty);
+    });
+
+    test('an older server fixes the chain to the direct manager alone', () {
+      expect(
+        User.fromJson(_me(directManager: approver(4, 'section')))
+            .fixedLeaveApprovers
+            .map((a) => a.id),
+        [4],
+      );
+      expect(
+        User.fromJson(_me(directManager: {'id': 4, 'name': 'x'}))
+            .fixedLeaveApprovers,
+        isEmpty,
+      );
+      expect(User.fromJson(_me()).fixedLeaveApprovers, isEmpty);
+    });
+  });
+
   group('User.directManager', () {
     test('reads the manager and the unit they manage', () {
       final user = User.fromJson(_me(directManager: {
