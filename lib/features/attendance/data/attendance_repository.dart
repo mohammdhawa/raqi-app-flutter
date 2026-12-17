@@ -159,14 +159,27 @@ class AttendanceRepository {
   /// `GET /attendance/context` — the geographic attendance policy for the
   /// signed-in employee. A server that predates it (404) answers with the
   /// classic policy; any other failure is thrown for the caller to decide.
+  ///
+  /// The server sends the policy as the top-level object
+  /// (`{"mode": …, "online_only": …}`, pinned by its AttendanceAttemptTest).
+  /// Reading it from a `context` key that does not exist made every answer
+  /// look like "disabled", so monitoring and enforced fell back to the offline
+  /// queue and every saved check-in was refused at sync. A `context` wrapper is
+  /// still accepted. A body that carries no `mode` at all is not a policy:
+  /// it is thrown rather than read as "disabled", so the tap falls back to
+  /// the last policy remembered instead of quietly going offline-capable.
   Future<AttendanceContext> context() async {
     try {
       final response = await _run(
           () => _api.dio.get<Map<String, dynamic>>('/attendance/context'));
-      final body = response.data?['context'];
-      return body is Map<String, dynamic>
-          ? AttendanceContext.fromJson(body)
-          : AttendanceContext.legacy;
+      final data = response.data;
+      final wrapped = data?['context'];
+      final body = wrapped is Map<String, dynamic> ? wrapped : data;
+      if (body == null || body['mode'] is! String) {
+        throw const FormatException(
+            'GET /attendance/context answered without a policy.');
+      }
+      return AttendanceContext.fromJson(body);
     } on ApiFailure catch (e) {
       if (e.statusCode == 404) return AttendanceContext.legacy;
       rethrow;
