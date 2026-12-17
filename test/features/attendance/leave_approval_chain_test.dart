@@ -281,6 +281,67 @@ void main() {
     });
 
     testWidgets(
+        'below department level, the department manager follows, both locked',
+        (tester) async {
+      await pumpFormFor(
+        tester,
+        const User(
+          id: 99,
+          name: 'الموظف',
+          directManager: DirectManager(
+            id: 7,
+            name: 'سعاد',
+            unitType: 'section',
+            unitName: 'قسم النقدية',
+            canApproveLeave: true,
+          ),
+          leaveApprovers: [
+            DirectManager(
+              id: 7,
+              name: 'سعاد',
+              unitType: 'section',
+              unitName: 'قسم النقدية',
+              canApproveLeave: true,
+            ),
+            DirectManager(
+              id: 12,
+              name: 'خالد',
+              unitType: 'department',
+              unitName: 'الإدارة المالية',
+              canApproveLeave: true,
+            ),
+          ],
+        ),
+      );
+
+      final first = find.byKey(const ValueKey('leave-approver-7'));
+      final second = find.byKey(const ValueKey('leave-approver-12'));
+      await tester.ensureVisible(second);
+      expect(first, findsOneWidget);
+      expect(second, findsOneWidget);
+      // In order: the direct manager is step 1, the department manager 2.
+      expect(
+        find.descendant(of: first, matching: find.text('1')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: second, matching: find.text('2')),
+        findsOneWidget,
+      );
+      expect(find.text('مدير الإدارة · الإدارة المالية'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsNWidgets(2));
+      expect(
+        find.text(
+          'يُرسل الطلب إلى مديرك المباشر ثم إلى مدير الإدارة للموافقة، '
+          'ولا يمكن تغيير المعتمدين.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.drag_handle), findsNothing);
+      expect(find.byKey(const Key('add-leave-approver')), findsNothing);
+    });
+
+    testWidgets(
         'a direct manager the leave rules do not accept is not filled in',
         (tester) async {
       await pumpFormFor(
