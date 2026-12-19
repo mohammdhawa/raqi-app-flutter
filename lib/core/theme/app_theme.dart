@@ -160,12 +160,22 @@ class AppTheme {
 
   // ── ThemeData ──────────────────────────────────────────────────────
 
-  static ThemeData light() {
+  /// The light theme. Sets [AppColors.palette] to light.
+  static ThemeData light() => forPalette(AppPalette.light);
+
+  /// The dark theme. Sets [AppColors.palette] to dark.
+  static ThemeData dark() => forPalette(AppPalette.dark);
+
+  /// The theme for [palette]. The tokens are global, so this also makes
+  /// [palette] the active one: build the theme that is about to be shown.
+  static ThemeData forPalette(AppPalette palette) {
+    AppColors.palette = palette;
+    final isDark = palette.brightness == Brightness.dark;
     // fontFamily here, not only on the text theme: most screens build their
     // own TextStyle(fontSize: …) and inherit the family from it.
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: palette.brightness,
       fontFamily: arabicFamily,
     );
     final brandText = base.textTheme.apply(
@@ -175,11 +185,12 @@ class AppTheme {
     );
 
     return base.copyWith(
-      colorScheme: const ColorScheme.light(
+      colorScheme: ColorScheme(
+        brightness: palette.brightness,
         primary: AppColors.primary,
-        onPrimary: AppColors.textOnDark,
+        onPrimary: AppColors.onPrimary,
         secondary: AppColors.accent,
-        onSecondary: AppColors.textOnDark,
+        onSecondary: isDark ? AppColors.bg : AppColors.textOnDark,
         tertiary: AppColors.accentSoft,
         onTertiary: AppColors.accentText,
         surface: AppColors.surface,
@@ -194,30 +205,27 @@ class AppTheme {
         outline: AppColors.borderStrong,
         outlineVariant: AppColors.border,
         error: AppColors.rejected,
-        onError: AppColors.textOnDark,
+        onError: isDark ? AppColors.bg : AppColors.textOnDark,
+        inverseSurface: AppColors.text,
+        onInverseSurface: AppColors.bg,
       ),
       scaffoldBackgroundColor: AppColors.bg,
       textTheme: brandText,
       primaryTextTheme: brandText,
+      // The redesign has no dark app bars: a bar that remains is light,
+      // on the page colour, with ink text.
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.textOnDark,
+        backgroundColor: AppColors.bg,
+        foregroundColor: AppColors.text,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: false,
-        // Signature 05 · Bronze base: a bronze rule under dark blocks.
-        shape: const Border(
-          bottom: BorderSide(
-            color: AppColors.accent,
-            width: AppColors.bronzeBase,
-          ),
-        ),
+        centerTitle: true,
         titleTextStyle: TextStyle(
           fontFamily: arabicFamily,
-          fontSize: 17,
+          fontSize: 15,
           fontWeight: FontWeight.w700,
-          color: AppColors.textOnDark,
+          color: AppColors.text,
         ),
       ),
       cardTheme: CardThemeData(
@@ -226,42 +234,45 @@ class AppTheme {
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.rMd),
-          side: const BorderSide(color: AppColors.border),
+          side: BorderSide(color: AppColors.border),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: AppColors.surface,
+        isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 12,
+          vertical: 13,
         ),
-        border: _outline(AppColors.borderStrong),
-        enabledBorder: _outline(AppColors.borderStrong),
-        // Sheet: focus is a bronze ring.
-        focusedBorder: _outline(AppColors.accent, width: 2),
+        border: _outline(_controlBorder),
+        enabledBorder: _outline(_controlBorder),
+        disabledBorder: _outline(AppColors.border),
+        focusedBorder: _outline(AppColors.primary, width: 1.5),
         errorBorder: _outline(AppColors.rejected, width: 1.5),
         focusedErrorBorder: _outline(AppColors.rejected, width: 1.5),
         labelStyle: TextStyle(
           fontFamily: arabicFamily,
           color: AppColors.text2,
-          fontSize: 14,
+          fontSize: 13,
         ),
         hintStyle: TextStyle(
           fontFamily: arabicFamily,
           color: AppColors.text3,
-          fontSize: 14,
+          fontSize: 13,
         ),
+        prefixIconColor: _controlIcon,
+        suffixIconColor: _controlIcon,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.textOnDark,
-          minimumSize: const Size.fromHeight(52),
+          foregroundColor: AppColors.onPrimary,
+          minimumSize: const Size.fromHeight(47),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: TextStyle(
+          textStyle: const TextStyle(
             fontFamily: arabicFamily,
             fontSize: 15,
             fontWeight: FontWeight.w700,
@@ -273,12 +284,16 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
-          minimumSize: const Size.fromHeight(52),
-          side: const BorderSide(color: AppColors.primary),
+          backgroundColor: AppColors.surface,
+          minimumSize: const Size.fromHeight(47),
+          side: BorderSide(
+            color: AppColors.pick(
+                const Color(0xFFB8C7B8), const Color(0xFF4A5A52)),
+          ),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppColors.rLg),
           ),
-          textStyle: TextStyle(
+          textStyle: const TextStyle(
             fontFamily: arabicFamily,
             fontSize: 15,
             fontWeight: FontWeight.w700,
@@ -286,30 +301,46 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 18),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onPrimary,
+          minimumSize: const Size(0, 47),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppColors.rLg),
+          ),
+          textStyle: const TextStyle(
+            fontFamily: arabicFamily,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accentText,
-          textStyle:
-              TextStyle(fontFamily: arabicFamily, fontWeight: FontWeight.w600),
+          foregroundColor: AppColors.primary,
+          textStyle: const TextStyle(
+              fontFamily: arabicFamily, fontWeight: FontWeight.w600),
         ),
       ),
       tabBarTheme: TabBarThemeData(
-        labelColor: AppColors.textOnDark,
-        unselectedLabelColor: AppColors.textOnDark.withValues(alpha: 0.65),
-        indicatorColor: AppColors.accent,
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.text2,
+        indicatorColor: AppColors.primary,
+        dividerColor: AppColors.border,
         indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: TextStyle(
+        labelStyle: const TextStyle(
           fontFamily: arabicFamily,
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-        unselectedLabelStyle: TextStyle(
+        unselectedLabelStyle: const TextStyle(
           fontFamily: arabicFamily,
           fontSize: 14,
           fontWeight: FontWeight.w500,
         ),
       ),
-      dividerTheme: const DividerThemeData(
+      dividerTheme: DividerThemeData(
         color: AppColors.border,
         thickness: 1,
         space: 1,
@@ -317,30 +348,32 @@ class AppTheme {
       // Sheet: the primary call to action is the bronze fill.
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: AppColors.accent,
-        foregroundColor: AppColors.textOnDark,
+        foregroundColor: isDark ? AppColors.bg : AppColors.textOnDark,
         elevation: 2,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.rMd),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.sheet,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppColors.rXl),
         ),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: AppColors.surface,
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: AppColors.sheet,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(
+        modalBarrierColor: AppColors.barrier,
+        shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppColors.rXl),
+            top: Radius.circular(25),
           ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.primary700,
+        backgroundColor:
+            isDark ? const Color(0xFF2B3531) : AppColors.primary700,
         contentTextStyle: TextStyle(
           fontFamily: arabicFamily,
           fontSize: 14,
@@ -351,13 +384,13 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppColors.rMd),
         ),
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: AppColors.accent,
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: AppColors.primary,
         linearTrackColor: AppColors.concrete,
       ),
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.surface,
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: AppColors.border),
         labelStyle: TextStyle(
           fontFamily: arabicFamily,
           fontSize: 12,
@@ -372,9 +405,12 @@ class AppTheme {
     );
   }
 
+  static Color get _controlBorder => AppColors.controlBorder;
+  static Color get _controlIcon => AppColors.controlIcon;
+
   static OutlineInputBorder _outline(Color color, {double width = 1}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(AppColors.rLg),
+      borderRadius: BorderRadius.circular(AppColors.rMd),
       borderSide: BorderSide(color: color, width: width),
     );
   }

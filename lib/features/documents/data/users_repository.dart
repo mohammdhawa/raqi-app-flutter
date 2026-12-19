@@ -23,19 +23,17 @@ class UsersRepository {
 
   Future<List<User>> searchPotentialApprovers({String? search}) async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/managers',
-      queryParameters: {
-        if (search != null && search.isNotEmpty) 'search': search,
-        'per_page': 50,
-      },
-    ));
+          '/managers',
+          queryParameters: {
+            if (search != null && search.isNotEmpty) 'search': search,
+            'per_page': 50,
+          },
+        ));
     final data = response.data!;
     final paginator = data['managers'] as Map<String, dynamic>?;
     if (paginator == null) return [];
     final list = (paginator['data'] as List?) ?? [];
-    return list
-        .map((e) => User.fromJson(e as Map<String, dynamic>))
-        .toList();
+    return list.map((e) => User.fromJson(e as Map<String, dynamic>)).toList();
   }
 }
 

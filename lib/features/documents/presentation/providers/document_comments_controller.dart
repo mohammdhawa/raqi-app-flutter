@@ -30,8 +30,7 @@ class DocumentCommentsState {
       );
 }
 
-class DocumentCommentsController
-    extends StateNotifier<DocumentCommentsState> {
+class DocumentCommentsController extends StateNotifier<DocumentCommentsState> {
   DocumentCommentsController(this._repo, this.documentId)
       : super(const DocumentCommentsState());
 

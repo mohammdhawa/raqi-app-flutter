@@ -9,6 +9,7 @@ import '../../../core/network/api_client.dart';
 import '../domain/attendance_geo.dart';
 import '../domain/attendance_justification.dart';
 import '../domain/attendance_record.dart';
+import '../domain/open_attempt.dart';
 import '../domain/pending_attendance_record.dart';
 
 /// The one message `POST /attendance/sync` returns for a failure that was
@@ -232,6 +233,40 @@ class AttendanceRepository {
           type: type);
     }
   }
+
+  /// `GET /attendance/my-attempts?from=` — the caller's own attempts, newest
+  /// first, kept to the open ones: still justifiable, or still withdrawable.
+  Future<List<OpenAttempt>> myOpenAttempts({
+    required DateTime from,
+  }) =>
+      _run(() async {
+        final response = await _api.dio.get<Map<String, dynamic>>(
+          '/attendance/my-attempts',
+          queryParameters: {'from': _formatDate(from), 'per_page': 50},
+        );
+        final page = response.data?['attempts'];
+        final rows = page is Map ? page['data'] : null;
+        if (rows is! List) return const <OpenAttempt>[];
+        return [
+          for (final row in rows)
+            if (row is Map<String, dynamic>)
+              if (OpenAttempt.fromJson(row) case final a?) a,
+        ];
+      });
+
+  /// `POST /attendance/attempts/{id}/withdraw` — takes back the caller's own
+  /// open attempt (and its pending justification) so they can record again.
+  /// Returns the server's message. Throws [ApiFailure]: 404 not theirs, 409
+  /// no longer open (HR decided meanwhile).
+  Future<String> withdrawAttempt(int attemptId) => _run(() async {
+        final response = await _api.dio.post<Map<String, dynamic>>(
+          '/attendance/attempts/$attemptId/withdraw',
+        );
+        final message = response.data?['message'];
+        return message is String && message.isNotEmpty
+            ? message
+            : 'سُحبت المحاولة. يمكنك التسجيل من جديد.';
+      });
 
   /// `GET /attendance/my-records?date=&from=&to=&rejected=&page=`
   ///

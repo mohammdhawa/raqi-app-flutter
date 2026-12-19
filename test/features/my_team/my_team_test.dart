@@ -79,9 +79,9 @@ void main() {
       await _pump(tester, () async => MyTeam.fromJson(_payload));
       await tester.pumpAndSettle();
 
-      expect(find.text('3 ضمن نطاق إشرافك · 2 يتبعونك مباشرة'), findsOneWidget);
-      expect(find.text('يتبعونك مباشرة (2)'), findsOneWidget);
-      expect(find.text('ضمن نطاق إشرافك (1)'), findsOneWidget);
+      expect(find.text('موظفان يتبعانك مباشرةً'), findsOneWidget);
+      expect(find.text('يتبعونك مباشرةً'), findsOneWidget);
+      expect(find.text('ضمن نطاق إشرافك'), findsOneWidget);
       expect(find.text('يتبع: مدير المكتب'), findsOneWidget);
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('team-member-12'))).dy,

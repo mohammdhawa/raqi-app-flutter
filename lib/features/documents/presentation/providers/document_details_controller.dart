@@ -116,8 +116,8 @@ class DocumentDetailsController extends StateNotifier<DocumentDetailsState> {
 // via a lingering notification: instead of serving the stale cached copy —
 // complete with actionable approve/reject buttons that then 404 — the
 // refetch hits 404/not_found and the screen shows the not-found state.
-final documentDetailsProvider = StateNotifierProvider.autoDispose.family<
-    DocumentDetailsController, DocumentDetailsState, int>((ref, id) {
+final documentDetailsProvider = StateNotifierProvider.autoDispose
+    .family<DocumentDetailsController, DocumentDetailsState, int>((ref, id) {
   return DocumentDetailsController(
     ref.watch(documentsRepositoryProvider),
     id,

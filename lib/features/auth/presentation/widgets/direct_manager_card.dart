@@ -57,7 +57,7 @@ class _Card extends StatelessWidget {
               color: AppColors.accentTint,
               borderRadius: BorderRadius.circular(AppColors.rMd),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.supervisor_account_outlined,
               size: 20,
               color: AppColors.primary,
@@ -102,7 +102,7 @@ class _Line extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
+          Icon(
             Icons.supervisor_account_outlined,
             size: 16,
             color: AppColors.text2,

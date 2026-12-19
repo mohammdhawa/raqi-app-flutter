@@ -26,11 +26,11 @@ enum DocumentStatusFilter {
   String? get apiValue => this == DocumentStatusFilter.all ? null : name;
 
   String get label => switch (this) {
-    DocumentStatusFilter.all => 'الكل',
-    DocumentStatusFilter.pending => 'قيد الانتظار',
-    DocumentStatusFilter.approved => 'معتمد',
-    DocumentStatusFilter.rejected => 'مرفوض',
-  };
+        DocumentStatusFilter.all => 'الكل',
+        DocumentStatusFilter.pending => 'قيد الانتظار',
+        DocumentStatusFilter.approved => 'معتمد',
+        DocumentStatusFilter.rejected => 'مرفوض',
+      };
 }
 
 /// Suggested next counters returned by `GET /document-counters/next`.
@@ -96,13 +96,13 @@ class DocumentsRepository {
     DocumentStatusFilter statusFilter = DocumentStatusFilter.all,
   }) async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/documents',
-      queryParameters: {
-        'type': type.apiValue,
-        'page': page,
-        if (statusFilter.apiValue != null) 'status': statusFilter.apiValue,
-      },
-    ));
+          '/documents',
+          queryParameters: {
+            'type': type.apiValue,
+            'page': page,
+            if (statusFilter.apiValue != null) 'status': statusFilter.apiValue,
+          },
+        ));
     return DocumentsPage.fromJson(response.data!);
   }
 
@@ -114,8 +114,8 @@ class DocumentsRepository {
   /// `GET /documents/{id}`
   Future<Document> getById(int id) async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/documents/$id',
-    ));
+          '/documents/$id',
+        ));
     return _parseDocumentEnvelope(response.data!);
   }
 
@@ -144,10 +144,10 @@ class DocumentsRepository {
     });
 
     final response = await _run(() => _api.dio.post(
-      '/documents',
-      data: form,
-      options: Options(contentType: 'multipart/form-data'),
-    ));
+          '/documents',
+          data: form,
+          options: Options(contentType: 'multipart/form-data'),
+        ));
 
     // Shape only — the body carries the document's own content, which has no
     // business being written to the device log.
@@ -168,15 +168,15 @@ class DocumentsRepository {
     }
 
     return _parseDocumentEnvelope(data);
-  } 
+  }
 
   // ── Counter endpoint ──────────────────────────────────────────────
 
   /// `GET /document-counters/next`
   Future<DocumentCounters> fetchNextCounters() async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/document-counters/next',
-    ));
+          '/document-counters/next',
+        ));
     return DocumentCounters.fromJson(response.data!);
   }
 
@@ -185,12 +185,12 @@ class DocumentsRepository {
   /// `GET /document-templates?search=&page=`
   Future<TemplatesPage> fetchTemplates({String? search, int page = 1}) async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/document-templates',
-      queryParameters: {
-        if (search != null && search.isNotEmpty) 'search': search,
-        'page': page,
-      },
-    ));
+          '/document-templates',
+          queryParameters: {
+            if (search != null && search.isNotEmpty) 'search': search,
+            'page': page,
+          },
+        ));
     final paginator = response.data!['templates'] as Map<String, dynamic>;
     final templates = ((paginator['data'] as List?) ?? [])
         .map((e) => DocumentTemplate.fromJson(e as Map<String, dynamic>))
@@ -222,19 +222,19 @@ class DocumentsRepository {
     final Response<Map<String, dynamic>> response;
     if (attachments.isEmpty) {
       response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-        '/documents/generated',
-        data: {
-          'template_id': templateId,
-          'title': title,
-          if (description != null && description.isNotEmpty)
-            'description': description,
-          'field_values': fieldValues,
-          'workflow_mode': workflowMode.apiValue,
-          'approver_ids': approverIds,
-          if (exportNumber != null) 'export_number': exportNumber,
-          if (importNumber != null) 'import_number': importNumber,
-        },
-      ));
+            '/documents/generated',
+            data: {
+              'template_id': templateId,
+              'title': title,
+              if (description != null && description.isNotEmpty)
+                'description': description,
+              'field_values': fieldValues,
+              'workflow_mode': workflowMode.apiValue,
+              'approver_ids': approverIds,
+              if (exportNumber != null) 'export_number': exportNumber,
+              if (importNumber != null) 'import_number': importNumber,
+            },
+          ));
     } else {
       final form = FormData();
       form.fields
@@ -261,10 +261,10 @@ class DocumentsRepository {
         form.files.add(MapEntry('attachments[]', mf));
       }
       response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-        '/documents/generated',
-        data: form,
-        options: Options(contentType: 'multipart/form-data'),
-      ));
+            '/documents/generated',
+            data: form,
+            options: Options(contentType: 'multipart/form-data'),
+          ));
     }
 
     final data = response.data;
@@ -309,17 +309,17 @@ class DocumentsRepository {
   /// `POST /documents/{id}/approve`
   Future<Document> approve(int id, {String? note}) async {
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-      '/documents/$id/approve',
-      data: {if (note != null && note.isNotEmpty) 'note': note},
-    ));
+          '/documents/$id/approve',
+          data: {if (note != null && note.isNotEmpty) 'note': note},
+        ));
     return _parseDocumentEnvelope(response.data!);
   }
 
   /// `GET /documents/{id}/comments`
   Future<List<DocumentComment>> getComments(int documentId) async {
     final response = await _run(() => _api.dio.get<Map<String, dynamic>>(
-      '/documents/$documentId/comments',
-    ));
+          '/documents/$documentId/comments',
+        ));
     final data = (response.data!['data'] as List?) ?? [];
     return data
         .map((e) => DocumentComment.fromJson(e as Map<String, dynamic>))
@@ -333,9 +333,9 @@ class DocumentsRepository {
     String visibility = 'all',
   }) async {
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-      '/documents/$documentId/comments',
-      data: {'comment': comment, 'visibility': visibility},
-    ));
+          '/documents/$documentId/comments',
+          data: {'comment': comment, 'visibility': visibility},
+        ));
     final body = response.data!;
     final commentJson =
         body['data'] is Map ? body['data'] as Map<String, dynamic> : body;
@@ -345,9 +345,9 @@ class DocumentsRepository {
   /// `POST /documents/{id}/reject`
   Future<Document> reject(int id, {String? note}) async {
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-      '/documents/$id/reject',
-      data: {if (note != null && note.isNotEmpty) 'note': note},
-    ));
+          '/documents/$id/reject',
+          data: {if (note != null && note.isNotEmpty) 'note': note},
+        ));
     return _parseDocumentEnvelope(response.data!);
   }
 
@@ -376,9 +376,9 @@ class DocumentsRepository {
   /// confirmation message.
   Future<String> requestUnitStamp({String? note}) async {
     final response = await _run(() => _api.dio.post<Map<String, dynamic>>(
-      '/me/stamp-request',
-      data: {if (note != null && note.isNotEmpty) 'note': note},
-    ));
+          '/me/stamp-request',
+          data: {if (note != null && note.isNotEmpty) 'note': note},
+        ));
     return (response.data?['message'] as String?) ??
         'تم إرسال طلبك إلى إدارة النظام.';
   }

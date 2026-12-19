@@ -68,7 +68,7 @@ void main() {
       'someone@al-raqi.sa',
     );
     await tester.enterText(find.byType(TextFormField).last, 'wrong-password');
-    await tester.tap(find.text('تسجيل الدخول'));
+    await tester.tap(find.text('دخول'));
     await tester.pump();
     await tester.pump();
   }
@@ -113,7 +113,7 @@ void main() {
     // Once it lifts, the button comes back.
     await tester.pump(const Duration(seconds: 2));
     expect(find.byKey(const Key('login-lockout-countdown')), findsNothing);
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('دخول'), findsOneWidget);
     final unlocked = tester.widget<ElevatedButton>(find.byType(ElevatedButton));
     expect(unlocked.onPressed, isNotNull);
   });

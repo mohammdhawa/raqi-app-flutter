@@ -26,7 +26,7 @@ class LeaveSectionHeader extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: AppColors.primary,
@@ -34,7 +34,7 @@ class LeaveSectionHeader extends StatelessWidget {
           ),
           if (required) ...[
             const SizedBox(width: 4),
-            const Text(
+            Text(
               '*',
               style: TextStyle(
                 fontSize: 14,

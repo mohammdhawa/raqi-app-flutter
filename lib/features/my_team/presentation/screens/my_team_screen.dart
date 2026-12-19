@@ -1,137 +1,100 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 import '../../data/my_team_repository.dart';
 import '../../domain/my_team.dart';
 
-/// «فريقي»: everyone the signed-in manager supervises — their whole unit and
-/// every unit below it. Direct reports come first; the rest show whom they
-/// report to.
+/// «فريقي»: the reporting directory — everyone the signed-in manager
+/// supervises, their whole unit and every unit below it. Direct reports come
+/// first; the rest show whom they report to.
+///
+/// Not the attendance board: that is the الفريق tab.
 class MyTeamScreen extends ConsumerWidget {
   const MyTeamScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final team = ref.watch(myTeamProvider);
-    final topPadding = MediaQuery.of(context).padding.top;
+    final unit = team.valueOrNull?.unitName;
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: AppColors.bg,
-        body: Column(
-          children: [
-            _Header(topPadding: topPadding, team: team.valueOrNull),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary,
-                onRefresh: () => ref.refresh(myTeamProvider.future),
-                child: team.when(
-                  loading: () => const Center(
-                    child: CircularProgressIndicator(color: AppColors.primary),
-                  ),
-                  error: (error, _) => _Message(
-                    icon: Icons.cloud_off_outlined,
-                    text: error is ApiFailure
-                        ? error.message
-                        : 'تعذّر تحميل الفريق.',
-                    action: TextButton(
-                      onPressed: () => ref.invalidate(myTeamProvider),
-                      child: const Text('إعادة المحاولة'),
-                    ),
-                  ),
-                  data: (team) => team.members.isEmpty
-                      ? _Message(
-                          icon: Icons.groups_outlined,
-                          text: team.unitName == null
-                              ? 'لست المدير المعتمد لأي وحدة تنظيمية، فلا يتبعك أحد.'
-                              : 'لا يوجد أحد ضمن نطاق إشرافك حالياً.',
-                        )
-                      : _TeamList(team: team),
+    Widget centred(Widget child) => SizedBox(
+          height: 320,
+          child: Center(child: child),
+        );
+
+    return SunaaPushedPage(
+      context: 'الحساب',
+      title: 'فريقي',
+      subtitle: unit,
+      onRefresh: () => ref.refresh(myTeamProvider.future),
+      children: [
+        team.when(
+          loading: () => centred(const CircularProgressIndicator()),
+          error: (error, _) => centred(
+            SunaaCentreState(
+              compact: true,
+              icon: Icons.cloud_off_outlined,
+              tint: SunaaTint.rose,
+              title: error is ApiFailure ? error.message : 'تعذّر تحميل الفريق.',
+              action: SizedBox(
+                width: 200,
+                child: SunaaButton.outline(
+                  label: 'إعادة المحاولة',
+                  icon: Icons.refresh_rounded,
+                  onPressed: () => ref.invalidate(myTeamProvider),
                 ),
               ),
             ),
-          ],
+          ),
+          data: (team) => team.members.isEmpty
+              ? centred(
+                  SunaaCentreState(
+                    compact: true,
+                    icon: Icons.groups_outlined,
+                    tint: SunaaTint.sage,
+                    title: team.unitName == null
+                        ? 'لست المدير المعتمد لأي وحدة تنظيمية، فلا يتبعك أحد.'
+                        : 'لا يوجد أحد ضمن نطاق إشرافك حالياً.',
+                  ),
+                )
+              : _TeamDirectory(team: team),
         ),
-      ),
+      ],
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({required this.topPadding, this.team});
+/// «موظفان يتبعانك مباشرةً».
+String directReportsLine(int n) => switch (n) {
+      0 => 'لا أحد يتبعك مباشرةً',
+      1 => 'موظف واحد يتبعك مباشرةً',
+      2 => 'موظفان يتبعانك مباشرةً',
+      >= 3 && <= 10 => '$n موظفين يتبعونك مباشرةً',
+      _ => '$n موظفاً يتبعونك مباشرةً',
+    };
 
-  final double topPadding;
-  final MyTeam? team;
+/// «موظفان», «5 موظفين».
+String employeesCount(int n) => switch (n) {
+      1 => 'موظف واحد',
+      2 => 'موظفان',
+      >= 3 && <= 10 => '$n موظفين',
+      _ => '$n موظفاً',
+    };
 
-  @override
-  Widget build(BuildContext context) {
-    final unit = team?.unitName;
-    return Container(
-      color: AppColors.primary,
-      padding: EdgeInsets.fromLTRB(12, topPadding + 10, 12, 14),
-      child: Row(
-        children: [
-          const SizedBox(width: 36),
-          const Spacer(),
-          Column(
-            children: [
-              const Text(
-                'فريقي',
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-              ),
-              if (unit != null)
-                Text(
-                  unit,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.textOnDark2,
-                  ),
-                ),
-            ],
-          ),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => context.pop(),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.chevron_right,
-                color: Colors.white,
-                size: 24,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TeamList extends StatefulWidget {
-  const _TeamList({required this.team});
+class _TeamDirectory extends StatefulWidget {
+  const _TeamDirectory({required this.team});
 
   final MyTeam team;
 
   @override
-  State<_TeamList> createState() => _TeamListState();
+  State<_TeamDirectory> createState() => _TeamDirectoryState();
 }
 
-class _TeamListState extends State<_TeamList> {
+class _TeamDirectoryState extends State<_TeamDirectory> {
   String _query = '';
   bool _directOnly = false;
 
@@ -143,50 +106,40 @@ class _TeamListState extends State<_TeamList> {
     final direct = team.directReports.where(matches).toList();
     final indirect =
         _directOnly ? <MyTeamMember>[] : team.indirect.where(matches).toList();
+    final scope = team.indirect.isEmpty
+        ? team.unitName
+        : '${team.unitName ?? ''} · ${employeesCount(team.members.length)} '
+            'ضمن نطاق إشرافك';
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          '${team.members.length} ضمن نطاق إشرافك · ${team.directReports.length} يتبعونك مباشرة',
-          style: AppTheme.captionS(color: AppColors.text2),
+        SunaaHeroMini(
+          eyebrow: 'نطاق الإشراف',
+          title: directReportsLine(team.directReports.length),
+          subtitle: scope,
+          minHeight: 116,
+          art: const _OrgGlyph(),
         ),
-        const SizedBox(height: 10),
-        TextField(
-          key: const Key('team-search'),
+        const SizedBox(height: 12),
+        SunaaSearchField(
+          fieldKey: const Key('team-search'),
+          hint: 'ابحث بالاسم أو البريد أو الوحدة',
           onChanged: (v) => setState(() => _query = v),
-          decoration: InputDecoration(
-            hintText: 'ابحث بالاسم أو البريد أو الوحدة…',
-            prefixIcon: const Icon(Icons.search, size: 20),
-            isDense: true,
-            filled: true,
-            fillColor: AppColors.surface,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppColors.rMd),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(AppColors.rMd),
-              borderSide: const BorderSide(color: AppColors.border),
-            ),
-          ),
         ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
+        SunaaChipWrap(
           children: [
-            ChoiceChip(
+            SunaaChip(
               key: const Key('team-filter-all'),
-              label: const Text('الجميع'),
+              label: 'الجميع',
               selected: !_directOnly,
-              onSelected: (_) => setState(() => _directOnly = false),
+              onTap: () => setState(() => _directOnly = false),
             ),
-            ChoiceChip(
+            SunaaChip(
               key: const Key('team-filter-direct'),
-              label: const Text('المباشرون فقط'),
+              label: 'المباشرون فقط',
               selected: _directOnly,
-              onSelected: (_) => setState(() => _directOnly = true),
+              onTap: () => setState(() => _directOnly = true),
             ),
           ],
         ),
@@ -196,120 +149,142 @@ class _TeamListState extends State<_TeamList> {
             child: Text(
               'لا نتائج مطابقة.',
               textAlign: TextAlign.center,
-              style: AppTheme.body(color: AppColors.text2),
+              style: TextStyle(fontSize: 13, color: AppColors.text2),
             ),
           ),
         if (direct.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text('يتبعونك مباشرة (${direct.length})', style: AppTheme.heading3()),
-          const SizedBox(height: 8),
-          for (final m in direct) _MemberTile(member: m),
+          SunaaSubhead(
+            'يتبعونك مباشرةً',
+            top: 8,
+            meta: employeesCount(direct.length),
+          ),
+          SunaaCardList(
+            children: [for (final m in direct) _MemberRow(member: m)],
+          ),
         ],
         if (indirect.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(
-            'ضمن نطاق إشرافك (${indirect.length})',
-            style: AppTheme.heading3(),
+          SunaaSubhead(
+            'ضمن نطاق إشرافك',
+            meta: employeesCount(indirect.length),
           ),
-          const SizedBox(height: 8),
-          for (final m in indirect) _MemberTile(member: m),
+          SunaaCardList(
+            children: [for (final m in indirect) _MemberRow(member: m)],
+          ),
         ],
       ],
     );
   }
 }
 
-class _MemberTile extends StatelessWidget {
-  const _MemberTile({required this.member});
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({required this.member});
 
   final MyTeamMember member;
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = member.placement;
+    final placement = member.placement;
     final reportsTo = member.isDirectReport ? null : member.directManagerName;
-    final initial = member.name.trim().isEmpty ? '؟' : member.name.trim()[0];
-    return Container(
+    final muted = TextStyle(fontSize: 12, height: 1.6, color: AppColors.text2);
+    return SunaaRow(
       key: ValueKey('team-member-${member.id}'),
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor:
-                member.isManager ? AppColors.accentSoft : AppColors.surface2,
-            child: Text(
-              initial,
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+      leading: _InitialAvatar(name: member.name),
+      title: member.name,
+      subtitleWidget: placement.isEmpty && reportsTo == null
+          ? null
+          : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(member.name, style: AppTheme.title()),
-                if (subtitle.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      subtitle,
-                      style: AppTheme.captionS(color: AppColors.text2),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                if (placement.isNotEmpty)
+                  Text(
+                    placement,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted,
                   ),
                 if (reportsTo != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(
-                      'يتبع: $reportsTo',
-                      style: AppTheme.captionS(color: AppColors.text3),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                  Text(
+                    'يتبع: $reportsTo',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted.copyWith(color: AppColors.text3),
                   ),
               ],
             ),
-          ),
-        ],
+    );
+  }
+}
+
+/// One initial on a tint, as the directory shows people.
+class _InitialAvatar extends StatelessWidget {
+  const _InitialAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = SunaaTintAvatar.tintFor(name);
+    final trimmed = name.trim();
+    final initial = trimmed.isEmpty ? '؟' : trimmed.characters.first;
+    return Container(
+      width: 37,
+      height: 37,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: tint.background, shape: BoxShape.circle),
+      child: Text(
+        initial,
+        textScaler: TextScaler.noScaling,
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          color: tint.foreground,
+          height: 1.1,
+        ),
       ),
     );
   }
 }
 
-class _Message extends StatelessWidget {
-  const _Message({required this.icon, required this.text, this.action});
-
-  final IconData icon;
-  final String text;
-  final Widget? action;
+/// The small org-chart drawing on the hero: a gold head and two reports.
+class _OrgGlyph extends StatelessWidget {
+  const _OrgGlyph();
 
   @override
-  Widget build(BuildContext context) {
-    // A ListView so pull-to-refresh still works on an empty or failed list.
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(32, 80, 32, 32),
-      children: [
-        Icon(icon, size: 44, color: AppColors.text3),
-        const SizedBox(height: 12),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: AppTheme.body(color: AppColors.text2),
+  Widget build(BuildContext context) => const ExcludeSemantics(
+        child: SizedBox(
+          width: 58,
+          height: 58,
+          child: Opacity(
+            opacity: 0.6,
+            child: CustomPaint(painter: _OrgPainter()),
+          ),
         ),
-        if (action != null) Center(child: action),
-      ],
-    );
+      );
+}
+
+class _OrgPainter extends CustomPainter {
+  const _OrgPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final line = Paint()
+      ..color = AppColors.pick(const Color(0xFFA1BCA2), const Color(0xFF4F6B57))
+      ..strokeWidth = 1;
+    final top = Offset(w * .5, h * .15);
+    final left = Offset(w * .14, h * .83);
+    final right = Offset(w * .86, h * .83);
+    canvas
+      ..drawLine(top, Offset(w * .5, h * .5), line)
+      ..drawLine(Offset(w * .135, h * .5), Offset(w * .865, h * .5), line)
+      ..drawLine(Offset(left.dx, h * .5), left, line)
+      ..drawLine(Offset(right.dx, h * .5), right, line)
+      ..drawCircle(top, 5.5, Paint()..color = const Color(0xFFE4CB95))
+      ..drawCircle(left, 5.5, Paint()..color = AppColors.pick(const Color(0xFFCCDFC8), const Color(0xFF4F7A5C)))
+      ..drawCircle(right, 5.5, Paint()..color = AppColors.pick(const Color(0xFFCCDFC8), const Color(0xFF4F7A5C)));
   }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

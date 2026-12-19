@@ -82,13 +82,13 @@ class _FakeUsersRepository extends Fake implements UsersRepository {
 }
 
 void main() {
-  final template = DocumentTemplate(
+  const template = DocumentTemplate(
     id: 1,
     name: 'طلب شراء',
     slug: 'purchase',
     type: 'purchase',
     layoutKey: 'default',
-    fieldsSchema: const [],
+    fieldsSchema: [],
   );
 
   /// Pumps the generated-document form inside a router, so the killswitch's
@@ -108,7 +108,7 @@ void main() {
         ),
         GoRoute(
           path: '/generate',
-          builder: (_, __) => GeneratedDocumentFormScreen(template: template),
+          builder: (_, __) => const GeneratedDocumentFormScreen(template: template),
         ),
       ],
     );

@@ -1,46 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../auth/presentation/providers/auth_controller.dart';
-import '../../../auth/presentation/widgets/session_staleness_notice.dart';
-import '../../../app_update/presentation/update_available_banner.dart';
-import '../../../app_update/presentation/whats_new_sheet.dart';
-import '../../data/documents_repository.dart';
-import '../providers/documents_list_controller.dart';
-import '../widgets/document_list_item.dart';
 import '../../../../shared/widgets/state_views.dart';
-import '../../../notifications/presentation/widgets/notification_bell_icon.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
+import '../../../auth/presentation/providers/auth_controller.dart';
+import '../../../requests/presentation/decision_rows.dart' show arabicShortDate;
+import '../../data/documents_repository.dart';
+import '../../domain/document.dart';
+import '../providers/documents_list_controller.dart';
 
-// All filter values in display order.
-const _kStatusFilters = DocumentStatusFilter.values;
-
-/// Visual metadata (icon + accent color) for each status filter chip.
-extension _StatusFilterStyle on DocumentStatusFilter {
-  IconData get icon => switch (this) {
-        DocumentStatusFilter.all => Icons.apps_rounded,
-        DocumentStatusFilter.pending => Icons.schedule_rounded,
-        DocumentStatusFilter.approved => Icons.check_circle_rounded,
-        DocumentStatusFilter.rejected => Icons.cancel_rounded,
-      };
-
-  Color get accent => switch (this) {
-        DocumentStatusFilter.all => AppColors.primary,
-        DocumentStatusFilter.pending => AppColors.pending,
-        DocumentStatusFilter.approved => AppColors.approved,
-        DocumentStatusFilter.rejected => AppColors.rejected,
-      };
-
-  Color get accentBg => switch (this) {
-        DocumentStatusFilter.all => AppColors.surface2,
-        DocumentStatusFilter.pending => AppColors.pendingBg,
-        DocumentStatusFilter.approved => AppColors.approvedBg,
-        DocumentStatusFilter.rejected => AppColors.rejectedBg,
-      };
-}
-
+/// المستندات — the inbox and outbox, with counts, a search over the loaded
+/// pages, status filters and the new-document action.
 class DocumentsHomeScreen extends ConsumerStatefulWidget {
   const DocumentsHomeScreen({super.key});
 
@@ -49,645 +22,315 @@ class DocumentsHomeScreen extends ConsumerStatefulWidget {
       _DocumentsHomeScreenState();
 }
 
-class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _DocumentsHomeScreenState extends ConsumerState<DocumentsHomeScreen> {
+  DocumentListType _tab = DocumentListType.inbox;
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() {
-      if (!_tabController.indexIsChanging) setState(() {});
-    });
+    _scroll.addListener(_onScroll);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _confirmAndLogout() async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('هل أنت متأكد من تسجيل الخروج؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'خروج',
-              style: TextStyle(color: AppColors.rejected),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (shouldLogout == true && mounted) {
-      await ref.read(authControllerProvider.notifier).logout();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final user = ref.watch(currentUserProvider);
-    final inboxState = ref.watch(documentsListProvider(DocumentListType.inbox));
-    final sentState = ref.watch(documentsListProvider(DocumentListType.sent));
-    final topPadding = MediaQuery.of(context).padding.top;
-
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        backgroundColor: AppColors.bg,
-        body: Column(
-          children: [
-            // ── Custom AppBar ────────────────────────────────────────
-            _AppBarSection(
-              topPadding: topPadding,
-              tabController: _tabController,
-              user: user,
-              inboxCount: inboxState.documents.length,
-              sentCount: sentState.documents.length,
-              onLogout: _confirmAndLogout,
-            ),
-
-            const SessionStalenessNotice(),
-            const UpdateAvailableBanner(),
-            const WhatsNewLauncher(),
-
-            // ── Tab Content ──────────────────────────────────────────
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                children: const [
-                  _DocumentsTab(type: DocumentListType.inbox),
-                  _DocumentsTab(type: DocumentListType.sent),
-                ],
-              ),
-            ),
-          ],
-        ),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: () => context.push('/documents/new'),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          elevation: 4,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
-          ),
-          extendedPadding: const EdgeInsets.symmetric(horizontal: 18),
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          icon: const Icon(Icons.add, color: AppColors.accentOnDark, size: 20),
-          label: const Text(
-            'مستند جديد',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ),
-        floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  APP BAR
-// ═══════════════════════════════════════════════════════════════════════
-
-class _AppBarSection extends StatelessWidget {
-  const _AppBarSection({
-    required this.topPadding,
-    required this.tabController,
-    required this.user,
-    required this.inboxCount,
-    required this.sentCount,
-    required this.onLogout,
-  });
-
-  final double topPadding;
-  final TabController tabController;
-  final dynamic user;
-  final int inboxCount;
-  final int sentCount;
-  final VoidCallback onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.primary,
-      child: Stack(
-        children: [
-          // Radial gold gradient highlight — bottom-right
-          Positioned(
-            bottom: 0,
-            right: 0,
-            width: 90,
-            height: 90,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.center,
-                  radius: 0.7,
-                  colors: [Color(0x2E857245), Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-
-          Padding(
-            padding: EdgeInsets.only(top: topPadding),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // ── Top row: logo · title · icons ────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                  child: Row(
-                    children: [
-                      // Trailing (left in RTL): icon buttons
-                      _HeaderIconBtn(
-                        icon: Icons.logout,
-                        onTap: onLogout,
-                      ),
-                      const SizedBox(width: 8),
-                      const NotificationBellIcon(),
-                      if (user != null && user.attendanceCheck) ...[
-                        const SizedBox(width: 8),
-                        _HeaderIconBtn(
-                          icon: Icons.fingerprint_rounded,
-                          onTap: () => context.push('/attendance'),
-                        ),
-                      ],
-                      if (user != null && user.canViewTeam) ...[
-                        const SizedBox(width: 8),
-                        _HeaderIconBtn(
-                          key: const Key('header-team-button'),
-                          icon: Icons.groups_outlined,
-                          onTap: () => context.push('/team'),
-                        ),
-                      ],
-                      // «فريقي», for whoever is the designated manager of a
-                      // unit: everyone in their unit and the units below it.
-                      if (user != null && user.isDesignatedUnitManager) ...[
-                        const SizedBox(width: 8),
-                        _HeaderIconBtn(
-                          key: const Key('open-my-team'),
-                          icon: Icons.account_tree_outlined,
-                          onTap: () => context.push('/my-team'),
-                        ),
-                      ],
-
-                      const Spacer(),
-
-                      // Title (center)
-                      Column(
-                        children: [
-                          const Text(
-                            'المستندات',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          if (user != null)
-                            Text(
-                              '${user.name} · ${user.role ?? 'صلاحيات محدودة'}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textOnDark2,
-                              ),
-                            ),
-                        ],
-                      ),
-
-                      const Spacer(),
-
-                      // Leading (right in RTL): logo → tap to open About
-                      GestureDetector(
-                        onTap: () => context.push('/about'),
-                        child: Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Center(
-                            child: Image.asset(
-                              'assets/sunaa-mark-on-dark.png',
-                              width: 26,
-                              errorBuilder: (_, __, ___) => const Icon(
-                                Icons.assured_workload_outlined,
-                                color: AppColors.accentOnDark,
-                                size: 22,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // ── Tab Bar ──────────────────────────────────────────
-                _BadgeTabBar(
-                  controller: tabController,
-                  tabs: [
-                    _BadgeTabData(label: 'الواردة', count: inboxCount),
-                    _BadgeTabData(label: 'الصادرة', count: sentCount),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Icon(icon, color: Colors.white, size: 20),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  TAB BAR WITH COUNT BADGES
-// ═══════════════════════════════════════════════════════════════════════
-
-class _BadgeTabData {
-  const _BadgeTabData({required this.label, required this.count});
-  final String label;
-  final int count;
-}
-
-class _BadgeTabBar extends StatelessWidget {
-  const _BadgeTabBar({required this.controller, required this.tabs});
-  final TabController controller;
-  final List<_BadgeTabData> tabs;
-
-  @override
-  Widget build(BuildContext context) {
-    return TabBar(
-      controller: controller,
-      labelColor: Colors.white,
-      unselectedLabelColor: Colors.white.withValues(alpha: 0.65),
-      indicatorSize: TabBarIndicatorSize.tab,
-      dividerColor: Colors.transparent,
-      indicator: const UnderlineTabIndicator(
-        borderSide: BorderSide(width: 3, color: AppColors.accent),
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(3),
-          topRight: Radius.circular(3),
-        ),
-        insets: EdgeInsets.symmetric(horizontal: 6),
-      ),
-      tabs: List.generate(tabs.length, (i) {
-        final data = tabs[i];
-        final active = controller.index == i;
-        return Tab(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                data.label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: active
-                      ? Colors.white
-                      : Colors.white.withValues(alpha: 0.65),
-                ),
-              ),
-              if (data.count > 0) ...[
-                const SizedBox(width: 6),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? const Color(0xFF2A2010)
-                        : Colors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppColors.rSm),
-                  ),
-                  child: Text(
-                    '${data.count}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
-      }),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  DOCUMENTS TAB (per-tab list)
-// ═══════════════════════════════════════════════════════════════════════
-
-class _DocumentsTab extends ConsumerStatefulWidget {
-  const _DocumentsTab({required this.type});
-  final DocumentListType type;
-
-  @override
-  ConsumerState<_DocumentsTab> createState() => _DocumentsTabState();
-}
-
-class _DocumentsTabState extends ConsumerState<_DocumentsTab>
-    with AutomaticKeepAliveClientMixin {
-  final _scrollController = ScrollController();
-
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollController.addListener(_onScroll);
-  }
-
-  @override
-  void dispose() {
-    _scrollController.removeListener(_onScroll);
-    _scrollController.dispose();
+    _search.dispose();
+    _scroll
+      ..removeListener(_onScroll)
+      ..dispose();
     super.dispose();
   }
 
   void _onScroll() {
-    if (!_scrollController.hasClients) return;
-    final position = _scrollController.position;
-    if (position.pixels >= position.maxScrollExtent - 200) {
-      ref.read(documentsListProvider(widget.type).notifier).loadMore();
+    if (!_scroll.hasClients) return;
+    final p = _scroll.position;
+    if (p.pixels >= p.maxScrollExtent - 200) {
+      ref.read(documentsListProvider(_tab).notifier).loadMore();
     }
   }
 
-  void _onFilterChanged(DocumentStatusFilter filter) {
-    ref
-        .read(documentsListProvider(widget.type).notifier)
-        .setStatusFilter(filter);
-  }
+  static int _count(DocumentsListState s) =>
+      s.currentPage > 0 ? s.total : s.documents.length;
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final state = ref.watch(documentsListProvider(widget.type));
     final user = ref.watch(currentUserProvider);
-    final controller = ref.read(documentsListProvider(widget.type).notifier);
+    final inbox = ref.watch(documentsListProvider(DocumentListType.inbox));
+    final sent = ref.watch(documentsListProvider(DocumentListType.sent));
+    final state = _tab == DocumentListType.inbox ? inbox : sent;
+    final controller = ref.read(documentsListProvider(_tab).notifier);
+    final unit = user?.managedUnitName ?? user?.departmentName;
 
-    return Column(
-      children: [
-        // ── Status filter chips ──────────────────────────────────────
-        _StatusFilterBar(
-          selected: state.statusFilter,
-          onChanged: _onFilterChanged,
-        ),
+    final q = _search.text.trim().toLowerCase();
+    final docs = q.isEmpty
+        ? state.documents
+        : state.documents.where((d) => _matches(d, q)).toList();
 
-        // ── List ─────────────────────────────────────────────────────
-        Expanded(
-          child: _buildList(state, user, controller),
+    final List<Widget> list;
+    if (state.isRefreshing && state.documents.isEmpty ||
+        state.isLoadingFirstPage) {
+      list = const [
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 220,
+            child: Center(child: CircularProgressIndicator()),
+          ),
         ),
+      ];
+    } else if (state.error != null && state.documents.isEmpty) {
+      list = [
+        SliverToBoxAdapter(
+          child: ErrorStateView(
+            failure: state.error!,
+            onRetry: controller.refresh,
+          ),
+        ),
+      ];
+    } else if (docs.isEmpty) {
+      final inboxTab = _tab == DocumentListType.inbox;
+      list = [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 40),
+            child: SunaaCentreState(
+              compact: true,
+              icon: q.isNotEmpty
+                  ? Icons.search_off_rounded
+                  : inboxTab
+                      ? Icons.inbox_outlined
+                      : Icons.outbox_outlined,
+              tint: SunaaTint.sage,
+              title: q.isNotEmpty
+                  ? 'لا نتائج مطابقة'
+                  : inboxTab
+                      ? 'لا توجد مستندات واردة'
+                      : 'لم ترسل أي مستندات بعد',
+              message: q.isNotEmpty
+                  ? (state.hasMore
+                      ? 'البحث يشمل المستندات المحمّلة فقط؛ مرّر لتحميل المزيد.'
+                      : null)
+                  : inboxTab
+                      ? 'ستظهر هنا المستندات التي تنتظر مراجعتك أو اعتمادك.'
+                      : 'استخدم زر «مستند جديد» لإنشاء أول مستند.',
+            ),
+          ),
+        ),
+      ];
+    } else {
+      list = [
+        SunaaSliverPad(
+          sliver: DecoratedSliver(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppColors.rXl),
+              border: Border.all(color: AppColors.border),
+            ),
+            sliver: SliverList.separated(
+              itemCount: docs.length,
+              separatorBuilder: (_, __) =>
+                  Divider(height: 1, color: SunaaInk.rowDivider),
+              itemBuilder: (context, i) {
+                final d = docs[i];
+                return DocumentRow(
+                  document: d,
+                  first: i == 0,
+                  last: i == docs.length - 1,
+                  onTap: () => context.push('/documents/${d.id}'),
+                );
+              },
+            ),
+          ),
+        ),
+        if (state.isLoadingMore)
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          ),
+      ];
+    }
+
+    return SunaaPushedPage(
+      context: 'الطلبات',
+      controller: _scroll,
+      onRefresh: controller.refresh,
+      bottomBar: SunaaActionBar(
+        children: [
+          SunaaButton(
+            key: const Key('documents-new'),
+            label: 'مستند جديد',
+            icon: Icons.note_add_outlined,
+            onPressed: () => context.push('/documents/new'),
+          ),
+        ],
+      ),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(19, 6, 19, 0),
+          sliver: SliverList.list(
+            children: [
+              SunaaPageIntro(
+                title: 'المستندات',
+                subtitle:
+                    unit == null ? 'الوارد والصادر' : 'الوارد والصادر · $unit',
+              ),
+              SunaaSegmented<DocumentListType>(
+                selected: _tab,
+                onChanged: (t) => setState(() => _tab = t),
+                segments: [
+                  SunaaSegment(
+                    key: const Key('documents-tab-inbox'),
+                    value: DocumentListType.inbox,
+                    label: 'الواردة',
+                    count: _count(inbox),
+                  ),
+                  SunaaSegment(
+                    key: const Key('documents-tab-sent'),
+                    value: DocumentListType.sent,
+                    label: 'الصادرة',
+                    count: _count(sent),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SunaaSearchField(
+                fieldKey: const Key('documents-search'),
+                controller: _search,
+                hint: 'العنوان أو رقم المستند أو المرسل',
+                onChanged: (_) => setState(() {}),
+              ),
+              SunaaChipWrap(
+                children: [
+                  for (final f in DocumentStatusFilter.values)
+                    SunaaChip(
+                      key: Key('documents-filter-${f.name}'),
+                      label: f.label,
+                      selected: state.statusFilter == f,
+                      onTap: () => controller.setStatusFilter(f),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+            ],
+          ),
+        ),
+        ...list,
       ],
     );
   }
 
-  Widget _buildList(
-    DocumentsListState state,
-    dynamic user,
-    DocumentsListController controller,
-  ) {
-    if (state.isRefreshing && state.documents.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (state.error != null && state.documents.isEmpty) {
-      return ErrorStateView(
-        failure: state.error!,
-        onRetry: controller.refresh,
-      );
-    }
-
-    if (state.isEmpty) {
-      return _AlraqiEmptyState(
-        icon: widget.type == DocumentListType.inbox
-            ? Icons.inbox_outlined
-            : Icons.send_outlined,
-        title: widget.type == DocumentListType.inbox
-            ? 'لا توجد مستندات واردة'
-            : 'لم ترسل أي مستندات بعد',
-        subtitle: widget.type == DocumentListType.inbox
-            ? 'ستظهر هنا المستندات التي تنتظر مراجعتك أو اعتمادك.'
-            : 'استخدم زر "مستند جديد" لإنشاء أول مستند.',
-      );
-    }
-
-    return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: controller.refresh,
-      child: ListView.separated(
-        controller: _scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        itemCount: state.documents.length + (state.isLoadingMore ? 1 : 0),
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          if (index >= state.documents.length) {
-            return const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(child: CircularProgressIndicator()),
-            );
-          }
-          final doc = state.documents[index];
-          return AlraqiDocCard(
-            document: doc,
-            currentUser: user,
-            onTap: () => context.push('/documents/${doc.id}'),
-          );
-        },
-      ),
-    );
+  static bool _matches(Document d, String q) {
+    final hay = [
+      d.title,
+      'doc-${d.id}',
+      '${d.id}',
+      d.documentNumber ?? '',
+      d.creator.name,
+      if (d.exportNumber != null) '${d.exportNumber}',
+      if (d.importNumber != null) '${d.importNumber}',
+    ].join(' ').toLowerCase();
+    return hay.contains(q);
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-//  STATUS FILTER BAR
-// ═══════════════════════════════════════════════════════════════════════
-
-class _StatusFilterBar extends StatelessWidget {
-  const _StatusFilterBar({
-    required this.selected,
-    required this.onChanged,
+/// One document in the inbox or outbox: status pill and ID, the title, and
+/// the sender and date.
+class DocumentRow extends StatelessWidget {
+  const DocumentRow({
+    required this.document,
+    required this.onTap,
+    this.first = false,
+    this.last = false,
+    super.key,
   });
 
-  final DocumentStatusFilter selected;
-  final ValueChanged<DocumentStatusFilter> onChanged;
+  final Document document;
+  final VoidCallback onTap;
+  final bool first;
+  final bool last;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.bg,
-      height: 52,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: _kStatusFilters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, i) {
-          final filter = _kStatusFilters[i];
-          final isSelected = filter == selected;
-          final accent = filter.accent;
-          return GestureDetector(
-            onTap: () => onChanged(filter),
-            behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOut,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: isSelected ? accent : filter.accentBg,
-                borderRadius: BorderRadius.circular(AppColors.rMd),
-                border: Border.all(
-                  color: isSelected ? accent : accent.withValues(alpha: 0.20),
-                  width: 1,
-                ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+    final d = document;
+    final meta = [
+      if (d.creator.name.isNotEmpty) d.creator.name,
+      arabicShortDate(d.createdAt.toLocal()),
+    ].join(' · ');
+    final radius = BorderRadius.vertical(
+      top: first ? const Radius.circular(AppColors.rXl) : Radius.zero,
+      bottom: last ? const Radius.circular(AppColors.rXl) : Radius.zero,
+    );
+    return Material(
+      color: Colors.transparent,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('document-${d.id}'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Icon(
-                    filter.icon,
-                    size: 16,
-                    color: isSelected ? Colors.white : accent,
-                  ),
-                  const SizedBox(width: 6),
+                  documentStatusPill(d.status),
+                  const Spacer(),
                   Text(
-                    filter.label,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: isSelected ? Colors.white : accent,
-                    ),
+                    d.documentNumber ?? 'DOC-${d.id}',
+                    textDirection: TextDirection.ltr,
+                    style: sunaaLatin(size: 11),
                   ),
                 ],
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  EMPTY STATE
-// ═══════════════════════════════════════════════════════════════════════
-
-class _AlraqiEmptyState extends StatelessWidget {
-  const _AlraqiEmptyState({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Icon circle
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: AppColors.surface2,
-                borderRadius: BorderRadius.circular(4),
+              const SizedBox(height: 5),
+              Text(
+                d.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.text,
+                ),
               ),
-              child: Icon(icon, color: AppColors.text3, size: 30),
-            ),
-            const SizedBox(height: 20),
-            // Title
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.text,
+              const SizedBox(height: 2),
+              Text(
+                meta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.5,
+                  color: AppColors.text2,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            // Subtitle
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppColors.text2,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Decorative gold bar
-            Container(
-              width: 40,
-              height: 3,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+/// The redesign's status pill for a document.
+Widget documentStatusPill(DocumentStatus status) => switch (status) {
+      DocumentStatus.approved => SunaaPill(
+          label: 'معتمد',
+          foreground: AppColors.sageText,
+          background: AppColors.sage,
+        ),
+      DocumentStatus.pending => SunaaPill(
+          label: 'قيد الانتظار',
+          foreground: AppColors.accentText,
+          background: AppColors.accentSoft,
+        ),
+      DocumentStatus.rejected => SunaaPill(
+          label: 'مرفوض',
+          foreground: AppColors.roseText,
+          background: AppColors.roseBg,
+        ),
+    };

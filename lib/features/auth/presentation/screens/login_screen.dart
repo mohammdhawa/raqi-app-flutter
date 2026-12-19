@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/errors/api_failure.dart';
@@ -8,6 +9,7 @@ import '../../../../core/providers/app_info_provider.dart';
 import '../../../../core/storage/token_storage.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/sunaa_building_art.dart';
 import '../providers/auth_controller.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -123,293 +125,257 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final hasError = _errorMessage != null;
     final version = ref.watch(appVersionProvider);
 
-    return Scaffold(
-      backgroundColor: AppColors.white,
-      body: SafeArea(
-        child: LayoutBuilder(
+    final topInset = MediaQuery.paddingOf(context).top;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: AppColors.isDark ? AppColors.bg : AppColors.surface,
+        body: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: constraints.maxHeight,
                 ),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(height: 32),
-
-                    // ── 1. Hero card ──────────────────────────────
-                    Container(
-                      width: 88,
-                      height: 88,
-                      decoration: BoxDecoration(
-                        color: AppColors.white,
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                          color: const Color(0xFFEFEADF),
-                          width: 1,
-                        ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x4D857245),
-                            blurRadius: 22,
-                            offset: Offset(0, 6),
+                    _LoginHeader(topInset: topInset),
+                    // The white sheet rides up over the forest header.
+                    Transform.translate(
+                      offset: const Offset(0, -24),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.isDark
+                              ? AppColors.bg
+                              : AppColors.surface,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(26),
                           ),
-                          BoxShadow(
-                            color: Color(0x2E857245),
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Image.asset(
-                          'assets/sunaa-mark.png',
-                          width: 64,
-                          height: 64,
                         ),
-                      ),
-                    ),
-
-                    // ── 2. 18dp gap ──────────────────────────────
-                    const SizedBox(height: 18),
-
-                    // ── 3. Title ──────────────────────────────────
-                    const Text(
-                      'سير اعتماد المستندات',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0E1613),
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                    // ── 4. 10dp gap ──────────────────────────────
-                    const SizedBox(height: 10),
-
-                    // ── 5. Gold rule ──────────────────────────────
-                    Container(
-                      width: 28,
-                      height: 2,
-                      color: const Color(0xFF857245),
-                    ),
-
-                    // ── 6. 12dp gap ──────────────────────────────
-                    const SizedBox(height: 12),
-
-                    // ── 7. Subtitle ───────────────────────────────
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 280),
-                      child: const Text(
-                        'أهلاً بعودتك. يرجى تسجيل الدخول للمتابعة.',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: Color(0xFF4A5551),
-                          height: 1.6,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-
-                    // ── 8. 30dp gap ──────────────────────────────
-                    const SizedBox(height: 30),
-
-                    // ── Form ─────────────────────────────────────
-                    Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // ── 9. Email field ─────────────────────
-                          _FieldLabel(text: 'البريد الإلكتروني'),
-                          const SizedBox(height: 6),
-                          _AlraqiTextField(
-                            controller: _emailController,
-                            hint: 'name@al-raqi.sa',
-                            prefixIcon: Icons.mail_outline,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.email],
-                            enabled: !_isSubmitting,
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'الرجاء إدخال البريد الإلكتروني';
-                              }
-                              if (!value.contains('@')) {
-                                return 'بريد إلكتروني غير صحيح';
-                              }
-                              return null;
-                            },
-                          ),
-
-                          // ── 10. 14dp gap ───────────────────────
-                          const SizedBox(height: 14),
-
-                          // ── 11. Password field ─────────────────
-                          _FieldLabel(text: 'كلمة المرور'),
-                          const SizedBox(height: 6),
-                          _AlraqiTextField(
-                            controller: _passwordController,
-                            hint: '••••••••',
-                            prefixIcon: Icons.lock_outline,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            autofillHints: const [AutofillHints.password],
-                            enabled: !_isSubmitting,
-                            hasError: hasError,
-                            onFieldSubmitted: (_) => _submit(),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscurePassword
-                                    ? Icons.visibility_off_outlined
-                                    : Icons.visibility_outlined,
-                                size: 18,
-                                color: const Color(0xFF4A5551),
-                              ),
-                              onPressed: () => setState(
-                                () => _obscurePassword = !_obscurePassword,
-                              ),
+                        padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text('تسجيل الدخول', style: AppTheme.heading2()),
+                            const SizedBox(height: 2),
+                            Text(
+                              'استخدم بريدك الإلكتروني وكلمة المرور الخاصة بالعمل.',
+                              style: TextStyle(
+                                  fontSize: 12, color: AppColors.text2),
                             ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'الرجاء إدخال كلمة المرور';
-                              }
-                              return null;
-                            },
-                          ),
+                            const SizedBox(height: 20),
+                            // ── Form ─────────────────────────────────────
+                            Form(
+                              key: _formKey,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // ── 9. Email field ─────────────────────
+                                  const _FieldLabel(text: 'البريد الإلكتروني'),
+                                  const SizedBox(height: 6),
+                                  _AlraqiTextField(
+                                    controller: _emailController,
+                                    hint: 'name@al-raqi.sa',
+                                    prefixIcon: Icons.mail_outline,
+                                    keyboardType: TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    autofillHints: const [AutofillHints.email],
+                                    enabled: !_isSubmitting,
+                                    validator: (value) {
+                                      if (value == null ||
+                                          value.trim().isEmpty) {
+                                        return 'الرجاء إدخال البريد الإلكتروني';
+                                      }
+                                      if (!value.contains('@')) {
+                                        return 'بريد إلكتروني غير صحيح';
+                                      }
+                                      return null;
+                                    },
+                                  ),
 
-                          // ── 12. Error banner ───────────────────
-                          if (hasError) ...[
-                            const SizedBox(height: 10),
-                            _AlraqiErrorBanner(message: _errorMessage!),
-                          ],
+                                  // ── 10. 14dp gap ───────────────────────
+                                  const SizedBox(height: 14),
 
-                          // ── 13. 8dp gap ────────────────────────
-                          const SizedBox(height: 8),
-
-                          // ── 14. Forgot password ────────────────
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: TextButton(
-                              onPressed: () {
-                                _showForgotPasswordDialog(context);
-                              },
-                              style: TextButton.styleFrom(
-                                padding: EdgeInsets.zero,
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: const Text(
-                                'نسيت كلمة المرور؟',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF1D5446),
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          // ── 15. 22dp gap ───────────────────────
-                          const SizedBox(height: 22),
-
-                          // ── 16. Primary button ─────────────────
-                          SizedBox(
-                            height: 52,
-                            child: ElevatedButton(
-                              onPressed: (_isSubmitting || _isLockedOut)
-                                  ? null
-                                  : _submit,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1D5446),
-                                disabledBackgroundColor:
-                                    const Color(0xFF1D5446),
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                elevation: 0,
-                              ),
-                              child: _isSubmitting
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.4,
-                                        color: Colors.white,
+                                  // ── 11. Password field ─────────────────
+                                  const _FieldLabel(text: 'كلمة المرور'),
+                                  const SizedBox(height: 6),
+                                  _AlraqiTextField(
+                                    controller: _passwordController,
+                                    hint: '••••••••',
+                                    prefixIcon: Icons.lock_outline,
+                                    obscureText: _obscurePassword,
+                                    textInputAction: TextInputAction.done,
+                                    autofillHints: const [
+                                      AutofillHints.password
+                                    ],
+                                    enabled: !_isSubmitting,
+                                    hasError: hasError,
+                                    onFieldSubmitted: (_) => _submit(),
+                                    suffixIcon: IconButton(
+                                      icon: Icon(
+                                        _obscurePassword
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        size: 18,
+                                        color: AppColors.pick(const Color(0xFF4A5551), const Color(0xFFD5DED7)),
                                       ),
-                                    )
-                                  : _isLockedOut
-                                      // Live countdown, so the wait is
-                                      // visible rather than a dead button.
-                                      ? Text(
-                                          'إعادة المحاولة بعد '
-                                          '${_formatCountdown(_lockoutSeconds!)}',
-                                          key: const Key(
-                                              'login-lockout-countdown'),
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              'تسجيل الدخول',
-                                              style: TextStyle(
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w700,
-                                                color: Colors.white,
-                                              ),
-                                            ),
-                                            SizedBox(width: 8),
-                                            Icon(
-                                              Icons.arrow_forward,
-                                              size: 18,
-                                              color: Colors.white,
-                                            ),
-                                          ],
+                                      onPressed: () => setState(
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
+                                      ),
+                                    ),
+                                    validator: (value) {
+                                      if (value == null || value.isEmpty) {
+                                        return 'الرجاء إدخال كلمة المرور';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+
+                                  // ── 12. Error banner ───────────────────
+                                  if (hasError) ...[
+                                    const SizedBox(height: 10),
+                                    _AlraqiErrorBanner(message: _errorMessage!),
+                                  ],
+
+                                  // ── 13. 8dp gap ────────────────────────
+                                  const SizedBox(height: 8),
+
+                                  // ── 14. Forgot password ────────────────
+                                  Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: TextButton(
+                                      onPressed: () {
+                                        _showForgotPasswordDialog(context);
+                                      },
+                                      style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: Text(
+                                        'نسيت كلمة المرور؟',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
                                         ),
+                                      ),
+                                    ),
+                                  ),
+
+                                  // ── 15. 22dp gap ───────────────────────
+                                  const SizedBox(height: 22),
+
+                                  // ── 16. Primary button ─────────────────
+                                  SizedBox(
+                                    height: 52,
+                                    child: ElevatedButton(
+                                      onPressed: (_isSubmitting || _isLockedOut)
+                                          ? null
+                                          : _submit,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
+                                        disabledBackgroundColor:
+                                            AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
+                                        foregroundColor: AppColors.pick(Colors.white, const Color(0xFF17372A)),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        elevation: 0,
+                                      ),
+                                      child: _isSubmitting
+                                          ? SizedBox(
+                                              width: 22,
+                                              height: 22,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2.4,
+                                                color: AppColors.pick(Colors.white, const Color(0xFF17372A)),
+                                              ),
+                                            )
+                                          : _isLockedOut
+                                              // Live countdown, so the wait is
+                                              // visible rather than a dead button.
+                                              ? Text(
+                                                  'إعادة المحاولة بعد '
+                                                  '${_formatCountdown(_lockoutSeconds!)}',
+                                                  key: const Key(
+                                                      'login-lockout-countdown'),
+                                                  style: TextStyle(
+                                                    fontSize: 15,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: AppColors.pick(Colors.white, const Color(0xFF17372A)),
+                                                  ),
+                                                )
+                                              : Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    Text(
+                                                      'دخول',
+                                                      style: TextStyle(
+                                                        fontSize: 15,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        color: AppColors.pick(Colors.white, const Color(0xFF17372A)),
+                                                      ),
+                                                    ),
+                                                    const SizedBox(width: 8),
+                                                    Icon(
+                                                      Icons.arrow_forward,
+                                                      size: 18,
+                                                      color: AppColors.pick(Colors.white, const Color(0xFF17372A)),
+                                                    ),
+                                                  ],
+                                                ),
+                                    ),
+                                  ),
+
+                                  // ── 17. 18dp gap ───────────────────────
+                                  const SizedBox(height: 18),
+
+                                  // ── 18. Terms text ─────────────────────
+                                  Text(
+                                    'بدخولك توافق على سياسة الاستخدام الداخلية لشركة صنع للإنشاءات',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w400,
+                                      color: AppColors.pick(const Color(0xFF6F7873), const Color(0xFF9FAEA4)),
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
 
-                          // ── 17. 18dp gap ───────────────────────
-                          const SizedBox(height: 18),
+                            const SizedBox(height: 32),
 
-                          // ── 18. Terms text ─────────────────────
-                          const Text(
-                            'بدخولك توافق على سياسة الاستخدام الداخلية لشركة صنع للإنشاءات',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: Color(0xFF6F7873),
+                            // ── Footer ─────────────────────────────────────
+                            Text(
+                              'إحدى شركات صرح القابضة',
+                              style: TextStyle(
+                                  fontSize: 11, color: AppColors.text3),
+                              textAlign: TextAlign.center,
                             ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // ── 19. Spacer ────────────────────────────────
-                    const SizedBox(height: 48),
-
-                    // ── 20. Version footer ────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: Text(
-                        'SUNAA · v $version',
-                        style: AppTheme.latin(
-                          size: 11,
-                          color: const Color(0xFF6F7873),
-                          letterSpacing: 1.5,
+                            Padding(
+                              padding:
+                                  const EdgeInsets.only(top: 2, bottom: 24),
+                              child: Text(
+                                'SUNAA · v $version',
+                                style: AppTheme.latin(
+                                  size: 11,
+                                  color: AppColors.text3,
+                                  letterSpacing: 1.5,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
                         ),
-                        textAlign: TextAlign.center,
                       ),
                     ),
                   ],
@@ -432,33 +398,33 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(4),
             ),
-            title: const Text(
+            title: Text(
               'نسيت كلمة المرور؟',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1D5446),
+                color: AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
               ),
             ),
-            content: const Text(
+            content: Text(
               'يرجى التواصل مع مدير القسم التقني محمد هوى على الرقم:\n'
               '+963958244652',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
                 height: 1.6,
-                color: Color(0xFF1D5446),
+                color: AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text(
+                child: Text(
                   'حسناً',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF1D5446),
+                    color: AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4)),
                   ),
                 ),
               ),
@@ -474,6 +440,99 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 // Private widgets
 // ─────────────────────────────────────────────────────────────────────────────
 
+/// The forest header: the SUNAA mark, «مساحة الموظفين» and the welcome.
+class _LoginHeader extends StatelessWidget {
+  const _LoginHeader({required this.topInset});
+
+  final double topInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: AppColors.hero),
+      child: Stack(
+        children: [
+          // The towers and crane on the trailing side, under the text.
+          PositionedDirectional(
+            end: -30,
+            top: topInset,
+            bottom: 18,
+            width: 300,
+            child: const SunaaBuildingArt(opacity: 0.9),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(22, topInset + 22, 22, 56),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Image.asset(
+                      'assets/sunaa-mark-on-dark.png',
+                      width: 30,
+                      height: 30,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        width: 30,
+                        height: 30,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Text(
+                      'SUNAA',
+                      textDirection: TextDirection.ltr,
+                      style: AppTheme.latin(
+                        size: 13,
+                        weight: FontWeight.w700,
+                        letterSpacing: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 34),
+                Row(
+                  children: [
+                    Container(
+                      width: 17,
+                      height: 2,
+                      color: AppColors.accentOnDark,
+                    ),
+                    const SizedBox(width: 7),
+                    const Text(
+                      'مساحة الموظفين',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFD2E2CD),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'أهلاً بعودتك',
+                  style: TextStyle(
+                    fontSize: 30,
+                    height: 1.35,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  'المستندات والحضور والإجازات في مكان واحد.',
+                  style: TextStyle(fontSize: 13, color: AppColors.heroText2),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel({required this.text});
   final String text;
@@ -482,10 +541,10 @@ class _FieldLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w600,
-        color: Color(0xFF4A5551),
+        color: AppColors.pick(const Color(0xFF4A5551), const Color(0xFFD5DED7)),
       ),
     );
   }
@@ -547,18 +606,18 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
   @override
   Widget build(BuildContext context) {
     final Color borderColor = widget.hasError
-        ? const Color(0xFFB3261E)
+        ? AppColors.pick(const Color(0xFFB3261E), const Color(0xFFF2A28F))
         : _focused
-            ? const Color(0xFF1D5446)
-            : const Color(0xFFD6D1C6);
+            ? AppColors.pick(const Color(0xFF1D5446), const Color(0xFFAFD6B4))
+            : AppColors.pick(const Color(0xFFD6D1C6), const Color(0xFF35423C));
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(4),
         boxShadow: _focused && !widget.hasError
-            ? const [
+            ? [
                 BoxShadow(
-                  color: Color(0x141D5446), // rgba(34,65,103,0.08)
+                  color: AppColors.pick(const Color(0x141D5446), const Color(0x29AFD6B4)), // rgba(34,65,103,0.08)
                   blurRadius: 0,
                   spreadRadius: 4,
                 ),
@@ -578,27 +637,27 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
         // An email address is English text, so it's set in Inter (the brand's
         // Latin face); everything else keeps the Arabic face.
         style: _isEmail
-            ? AppTheme.latin(size: 14, color: const Color(0xFF0E1613))
-            : const TextStyle(
+            ? AppTheme.latin(size: 14, color: AppColors.pick(const Color(0xFF0E1613), const Color(0xFFEEF3EE)))
+            : TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w400,
-                color: Color(0xFF0E1613),
+                color: AppColors.pick(const Color(0xFF0E1613), const Color(0xFFEEF3EE)),
               ),
         decoration: InputDecoration(
           hintText: widget.hint,
           hintStyle: _isEmail
-              ? AppTheme.latin(size: 14, color: const Color(0xFF6F7873))
-              : const TextStyle(
+              ? AppTheme.latin(size: 14, color: AppColors.pick(const Color(0xFF6F7873), const Color(0xFF9FAEA4)))
+              : TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w400,
-                  color: Color(0xFF6F7873),
+                  color: AppColors.pick(const Color(0xFF6F7873), const Color(0xFF9FAEA4)),
                 ),
           prefixIcon: Padding(
             padding: const EdgeInsetsDirectional.only(start: 14, end: 10),
             child: Icon(
               widget.prefixIcon,
               size: 18,
-              color: const Color(0xFF4A5551),
+              color: AppColors.pick(const Color(0xFF4A5551), const Color(0xFFD5DED7)),
             ),
           ),
           prefixIconConstraints: const BoxConstraints(
@@ -606,7 +665,8 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
             minHeight: 0,
           ),
           suffixIcon: widget.suffixIcon,
-          filled: false,
+          filled: AppColors.isDark,
+          fillColor: AppColors.surface,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 14,
             vertical: 14,
@@ -635,15 +695,15 @@ class _AlraqiTextFieldState extends State<_AlraqiTextField> {
           ),
           errorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(4),
-            borderSide: const BorderSide(
-              color: Color(0xFFB3261E),
+            borderSide: BorderSide(
+              color: AppColors.pick(const Color(0xFFB3261E), const Color(0xFFF2A28F)),
               width: 1.5,
             ),
           ),
           focusedErrorBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(4),
-            borderSide: const BorderSide(
-              color: Color(0xFFB3261E),
+            borderSide: BorderSide(
+              color: AppColors.pick(const Color(0xFFB3261E), const Color(0xFFF2A28F)),
               width: 1.5,
             ),
           ),
@@ -663,31 +723,31 @@ class _AlraqiErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFBE7E5),
+        color: AppColors.pick(const Color(0xFFFBE7E5), const Color(0xFF312522)),
         borderRadius: BorderRadius.circular(4),
         border: Border.all(
-          color: const Color(0xFFF4C2BF),
+          color: AppColors.pick(const Color(0xFFF4C2BF), const Color(0xFF6A4840)),
           width: 1,
         ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsetsDirectional.only(end: 8, top: 2),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8, top: 2),
             child: Icon(
               Icons.error_outline,
               size: 18,
-              color: Color(0xFFB3261E),
+              color: AppColors.pick(const Color(0xFFB3261E), const Color(0xFFF2A28F)),
             ),
           ),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w400,
-                color: Color(0xFF6E1410),
+                color: AppColors.pick(const Color(0xFF6E1410), const Color(0xFFF2B2A5)),
                 height: 1.5,
               ),
             ),

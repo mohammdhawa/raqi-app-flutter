@@ -126,7 +126,7 @@ class _StepRow extends StatelessWidget {
                   Flexible(
                     child: Text(
                       step.user.name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
                         color: AppColors.text,
@@ -144,7 +144,7 @@ class _StepRow extends StatelessWidget {
                         color: AppColors.accent.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text(
+                      child: Text(
                         'المسؤول الأعلى',
                         style: TextStyle(
                           fontSize: 9,
@@ -164,7 +164,7 @@ class _StepRow extends StatelessWidget {
         // Email
         Text(
           step.user.email ?? '',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             color: AppColors.text2,
           ),
@@ -174,11 +174,11 @@ class _StepRow extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.access_time, size: 11, color: AppColors.text3),
+              Icon(Icons.access_time, size: 11, color: AppColors.text3),
               const SizedBox(width: 4),
               Text(
                 DateFormat('yyyy/MM/dd · HH:mm').format(step.signedAt!),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   color: AppColors.text3,
                 ),
@@ -195,7 +195,7 @@ class _StepRow extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.surface,
               borderRadius: BorderRadius.circular(4),
-              border: const Border(
+              border: Border(
                 right: BorderSide(
                   color: AppColors.accent,
                   width: 2,
@@ -204,7 +204,7 @@ class _StepRow extends StatelessWidget {
             ),
             child: Text(
               step.note!,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.text2,
                 fontStyle: FontStyle.italic,
@@ -235,12 +235,12 @@ class _Badge extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.accent,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: _badgeContent(Colors.white),
+        child: _badgeContent(AppColors.onSolid),
       );
     }
 
@@ -249,12 +249,12 @@ class _Badge extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.primary,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: const Icon(Icons.check, color: Colors.white, size: 14),
+        child: Icon(Icons.check, color: AppColors.onPrimary, size: 14),
       );
     }
 
@@ -263,12 +263,12 @@ class _Badge extends StatelessWidget {
       return Container(
         width: size,
         height: size,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.rejected,
           shape: BoxShape.circle,
         ),
         alignment: Alignment.center,
-        child: const Icon(Icons.close, color: Colors.white, size: 14),
+        child: Icon(Icons.close, color: AppColors.onSolid, size: 14),
       );
     }
 
@@ -283,7 +283,7 @@ class _Badge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         shape: BoxShape.circle,
         border: Border.all(
           color: AppColors.border,
@@ -293,7 +293,7 @@ class _Badge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         '${step.order}',
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
           color: AppColors.text3,

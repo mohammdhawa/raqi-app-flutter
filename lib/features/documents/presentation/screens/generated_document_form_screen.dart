@@ -15,8 +15,9 @@ import '../providers/documents_list_controller.dart';
 import '../../data/users_repository.dart';
 import '../../../../core/validation/approver_validation.dart';
 import '../../../../core/widgets/approver_picker_sheet.dart';
-import '../../../../core/widgets/reorderable_approver_list.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
 import '../widgets/attachments_field.dart';
+import '../widgets/document_form_parts.dart';
 
 // ═══════════════════════════════════════════════════════════════════════
 //  GENERATED DOCUMENT FORM SCREEN
@@ -257,7 +258,7 @@ class _GeneratedDocumentFormScreenState
       final result = await showModalBottomSheet<List<User>>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.sheet,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
         ),
@@ -522,481 +523,161 @@ class _GeneratedDocumentFormScreenState
 
   // ── Build ──────────────────────────────────────────────────────────
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          _buildAppBar(context),
-          Expanded(
-            child: Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
-                children: [
-                  // ── Template badge ──
-                  _TemplateBadge(template: template),
-                  const SizedBox(height: 20),
-
-                  // ── 1. Title ──
-                  _SectionHeader(
-                    icon: Icons.description_outlined,
-                    label: 'العنوان',
-                    required: true,
-                  ),
-                  _StyledTextField(
-                    controller: _titleController,
-                    hintText: 'عنوان المستند',
-                    maxLength: 255,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'الرجاء إدخال العنوان';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── 2. Description ──
-                  _SectionHeader(
-                    icon: Icons.edit_outlined,
-                    label: 'الوصف (اختياري)',
-                  ),
-                  _StyledTextField(
-                    controller: _descriptionController,
-                    hintText:
-                        'وصف موجز يساعد المعتمدين على فهم سياق المستند...',
-                    multiline: true,
-                    minLines: 3,
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── 3. Export / Import numbers ──
-                  _SectionHeader(
-                    icon: Icons.outbox_outlined,
-                    label: 'رقم الصادر',
-                    required:
-                        _counters != null && !_counters!.exportIsInitialized,
-                  ),
-                  if (_isLoadingCounters)
-                    const _NumbersLoadingRow()
-                  else ...[
-                    _StyledTextField(
-                      controller: _exportController,
-                      hintText: 'رقم الصادر',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                    ),
-                    if (_counters != null &&
-                        !_counters!.exportIsInitialized) ...[
-                      const SizedBox(height: 6),
-                      const _HintText(
-                        'هذا أول مستند صادر في القسم — يرجى إدخال رقم البداية',
-                      ),
-                    ],
-                    if (_exportError != null) ...[
-                      const SizedBox(height: 4),
-                      _FieldErrorText(_exportError!),
-                    ],
-                  ],
-                  const SizedBox(height: 20),
-
-                  _SectionHeader(
-                    icon: Icons.move_to_inbox_outlined,
-                    label: 'رقم الوارد (اختياري)',
-                  ),
-                  if (_isLoadingCounters)
-                    const _NumbersLoadingRow()
-                  else ...[
-                    _StyledTextField(
-                      controller: _importController,
-                      hintText: 'رقم الوارد (اختياري)',
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                      ],
-                    ),
-                    if (_importError != null) ...[
-                      const SizedBox(height: 4),
-                      _FieldErrorText(_importError!),
-                    ],
-                  ],
-                  const SizedBox(height: 20),
-
-                  // ── 4. Dynamic fields from schema ──
-                  for (final field in template.fieldsSchema) ...[
-                    _SectionHeader(
-                      icon: _iconForFieldType(field['type'] as String),
-                      label:
-                          field['label'] as String? ?? field['key'] as String,
-                      required: field['required'] == true,
-                    ),
-                    _buildField(field),
-                    if (_fieldApiErrors[field['key'] as String] != null) ...[
-                      const SizedBox(height: 4),
-                      _FieldErrorText(_fieldApiErrors[field['key'] as String]!),
-                    ],
-                    const SizedBox(height: 20),
-                  ],
-
-                  // ── 4b. Attachments (optional) ──
-                  _SectionHeader(
-                    icon: Icons.attach_file,
-                    label: 'مرفقات إضافية (اختياري)',
-                  ),
-                  AttachmentsField(
-                    attachments: _attachments,
-                    onPick: _pickAttachments,
-                    onRemove: (i) => setState(() => _attachments.removeAt(i)),
-                  ),
-                  const SizedBox(height: 6),
-                  const _HintText(
-                    'حتى 10 ملفات — PDF · DOC · DOCX · JPG · PNG · WEBP · XLSX · XLS — حد أقصى 50 ميجابايت',
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── 5. Approval mode ──
-                  _SectionHeader(
-                    icon: Icons.share_outlined,
-                    label: 'نمط الموافقة',
-                    required: true,
-                  ),
-                  _WorkflowModeSelector(
-                    mode: _mode,
-                    onChanged: (m) => setState(() => _mode = m),
-                  ),
-                  const SizedBox(height: 20),
-
-                  // ── 6. Approvers ──
-                  _SectionHeader(
-                    icon: Icons.group_outlined,
-                    label: 'المعتمدون',
-                    required: true,
-                  ),
-
-                  // Approver list
-                  if (_approvers.isNotEmpty) ...[
-                    ReorderableApproverList(
-                      itemCount: _approvers.length,
-                      itemKey: (index) => ValueKey(_approvers[index].id),
-                      onReorder: _reorderApprovers,
-                      proxyDecorator: (child, _, __) =>
-                          Material(color: Colors.transparent, child: child),
-                      itemBuilder: (context, index, reorder) {
-                        final user = _approvers[index];
-                        return ListTile(
-                          dense: true,
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 4),
-                          leading: GestureDetector(
-                            onTap: () => _removeApprover(index),
-                            child: const Icon(Icons.close,
-                                size: 18, color: AppColors.text3),
-                          ),
-                          title: Text(
-                            user.name,
-                            style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.text),
-                          ),
-                          subtitle: Text(
-                            user.email ?? '',
-                            style: const TextStyle(
-                                fontSize: 11, color: AppColors.text3),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: AppColors.primary,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '${index + 1}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              reorder.handle(
-                                const Icon(Icons.drag_handle,
-                                    size: 18, color: AppColors.text3),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-
-                  // Edit approvers button
-                  SizedBox(
-                    height: 42,
-                    child: OutlinedButton.icon(
-                      onPressed: _pickApprovers,
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: Text(
-                        _approvers.isEmpty
-                            ? 'اختيار المعتمدين'
-                            : 'تعديل قائمة المعتمدين',
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.primary,
-                        side: const BorderSide(color: AppColors.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppColors.rLg),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  // Approver rejection — shown beside the selector it is
-                  // about, not in the generic form banner at the bottom.
-                  if (_approverError != null) ...[
-                    const SizedBox(height: 6),
-                    _FieldErrorText(_approverError!),
-                  ],
-
-                  // Error message
-                  if (_formError != null) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.rejected.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(AppColors.rMd),
-                        border: Border.all(
-                          color: AppColors.rejected.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.error_outline,
-                              size: 18, color: AppColors.rejected),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _formError!,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.rejected,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+  Widget _numberField({
+    required String label,
+    required TextEditingController controller,
+    required String hint,
+    required bool required,
+    String? hintBelow,
+    String? error,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionHeader(label: label, required: required),
+        if (_isLoadingCounters)
+          const _NumbersLoadingRow()
+        else
+          _StyledTextField(
+            controller: controller,
+            hintText: hint,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           ),
-          _buildBottomBar(),
+        if (!_isLoadingCounters && hintBelow != null) ...[
+          const SizedBox(height: 6),
+          _HintText(hintBelow),
         ],
-      ),
-    );
-  }
-
-  IconData _iconForFieldType(String type) {
-    switch (type) {
-      case 'text':
-        return Icons.text_fields;
-      case 'number':
-        return Icons.numbers;
-      case 'textarea':
-        return Icons.notes;
-      case 'date':
-        return Icons.calendar_today_outlined;
-      case 'select':
-        return Icons.list;
-      case 'table':
-        return Icons.table_chart_outlined;
-      default:
-        return Icons.input;
-    }
-  }
-
-  // ── AppBar ─────────────────────────────────────────────────────────
-
-  Widget _buildAppBar(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    return Container(
-      padding: EdgeInsets.only(top: topPadding),
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Stack(
-        children: [
-          Positioned(
-            bottom: -20,
-            right: -20,
-            child: Container(
-              width: 90,
-              height: 90,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x2E857245), Colors.transparent],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Row(
-              children: [
-                const Spacer(),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'مستند جديد',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'إنشاء من قالب',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.78),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => Navigator.maybePop(context),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Icon(
-                      Icons.chevron_right,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        if (!_isLoadingCounters && error != null) ...[
+          const SizedBox(height: 4),
+          _FieldErrorText(error),
         ],
-      ),
+      ],
     );
   }
-
-  // ── Bottom bar ─────────────────────────────────────────────────────
-
-  Widget _buildBottomBar() {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        12,
-        16,
-        12 + MediaQuery.of(context).padding.bottom,
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-        boxShadow: AppColors.shActionBar,
-      ),
-      child: SizedBox(
-        height: 48,
-        child: ElevatedButton(
-          onPressed: (_isSubmitting || _isLoadingCounters) ? null : _submit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppColors.rLg),
-            ),
-            elevation: 0,
-          ),
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.white,
-                  ),
-                )
-              : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.check, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'إنشاء وإرسال للاعتماد',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  TEMPLATE BADGE
-// ═══════════════════════════════════════════════════════════════════════
-
-class _TemplateBadge extends StatelessWidget {
-  const _TemplateBadge({required this.template});
-  final DocumentTemplate template;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AppColors.rMd),
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.25),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome, size: 18, color: AppColors.accent),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              template.name,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.accent,
-              ),
+    final exportRequired = _counters != null && !_counters!.exportIsInitialized;
+    return Form(
+      key: _formKey,
+      child: SunaaPushedPage(
+        context: 'إنشاء من قالب',
+        title: template.name,
+        subtitle: 'تعبئة النموذج وإرساله للاعتماد.',
+        bottomBar: SunaaActionBar(
+          children: [
+            SunaaButton(
+              key: const ValueKey('generated-document-submit'),
+              label: 'إنشاء وإرسال للاعتماد',
+              icon: Icons.check_rounded,
+              loading: _isSubmitting,
+              onPressed: (_isSubmitting || _isLoadingCounters) ? null : _submit,
             ),
+          ],
+        ),
+        children: [
+          const SizedBox(height: 14),
+          // ── Title ──
+          const _SectionHeader(label: 'العنوان', required: true),
+          _StyledTextField(
+            controller: _titleController,
+            hintText: 'عنوان المستند',
+            maxLength: 255,
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'الرجاء إدخال العنوان';
+              }
+              return null;
+            },
           ),
+          const SizedBox(height: 14),
+
+          // ── Description ──
+          const _SectionHeader(label: 'الوصف (اختياري)'),
+          _StyledTextField(
+            controller: _descriptionController,
+            hintText: 'وصف موجز يساعد المعتمدين على فهم سياق المستند...',
+            multiline: true,
+            minLines: 2,
+          ),
+          const SizedBox(height: 14),
+
+          // ── Export / Import numbers, side by side ──
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _numberField(
+                  label: 'رقم الصادر',
+                  controller: _exportController,
+                  hint: 'رقم الصادر',
+                  required: exportRequired,
+                  hintBelow: exportRequired
+                      ? 'هذا أول مستند صادر في القسم — يرجى إدخال رقم البداية'
+                      : null,
+                  error: _exportError,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _numberField(
+                  label: 'رقم الوارد (اختياري)',
+                  controller: _importController,
+                  hint: 'إدخال الرقم',
+                  required: false,
+                  error: _importError,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // ── Dynamic fields from schema ──
+          for (final field in template.fieldsSchema) ...[
+            if (field['type'] == 'table')
+              SunaaSubhead(
+                field['label'] as String? ?? field['key'] as String,
+                top: 6,
+              )
+            else
+              _SectionHeader(
+                label: field['label'] as String? ?? field['key'] as String,
+                required: field['required'] == true,
+              ),
+            _buildField(field),
+            if (_fieldApiErrors[field['key'] as String] != null) ...[
+              const SizedBox(height: 4),
+              _FieldErrorText(_fieldApiErrors[field['key'] as String]!),
+            ],
+            const SizedBox(height: 14),
+          ],
+
+          // ── Attachments (optional) ──
+          AttachmentsField(
+            attachments: _attachments,
+            onPick: _pickAttachments,
+            onRemove: (i) => setState(() => _attachments.removeAt(i)),
+          ),
+
+          // ── Approval path ──
+          const SunaaSubhead('مسار الموافقة', top: 20),
+          ApprovalModeSegmented(
+            mode: _mode,
+            onChanged: (m) => setState(() => _mode = m),
+          ),
+          ApprovalModeHint(_mode),
+          DocumentApproversCard(
+            approvers: _approvers,
+            isSequential: _mode == WorkflowMode.sequential,
+            onAdd: _pickApprovers,
+            onReorder: _reorderApprovers,
+            onRemove: _removeApprover,
+            // Approver rejection — shown beside the selector it is about.
+            error: _approverError,
+          ),
+
+          if (_formError != null) DocumentFormError(_formError!),
         ],
       ),
     );
@@ -1008,43 +689,30 @@ class _TemplateBadge extends StatelessWidget {
 // ═══════════════════════════════════════════════════════════════════════
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.icon,
-    required this.label,
-    this.required = false,
-  });
-  final IconData icon;
+  const _SectionHeader({required this.label, this.required = false});
   final String label;
   final bool required;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: AppColors.text2),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.text,
-            ),
-          ),
-          if (required) ...[
-            const SizedBox(width: 4),
-            const Text(
-              '*',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: AppColors.rejected,
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Text.rich(
+        TextSpan(
+          text: label,
+          children: [
+            if (required)
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: AppColors.rejected),
               ),
-            ),
           ],
-        ],
+        ),
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
+          color: AppColors.text,
+        ),
       ),
     );
   }
@@ -1087,29 +755,29 @@ class _StyledTextField extends StatelessWidget {
       textDirection: TextDirection.rtl,
       textAlign: TextAlign.right,
       validator: validator,
-      style: const TextStyle(fontSize: 14, color: AppColors.text),
+      style: TextStyle(fontSize: 14, color: AppColors.text),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.text3),
+        hintStyle: TextStyle(fontSize: 13, color: AppColors.text3),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.rejected, width: 1.5),
+          borderSide: BorderSide(color: AppColors.rejected, width: 1.5),
         ),
       ),
     );
@@ -1149,31 +817,31 @@ class _DatePickerField extends StatelessWidget {
       validator: required
           ? (v) => (v == null || v.trim().isEmpty) ? 'هذا الحقل مطلوب' : null
           : null,
-      style: const TextStyle(fontSize: 14, color: AppColors.text),
+      style: TextStyle(fontSize: 14, color: AppColors.text),
       decoration: InputDecoration(
         hintText: 'اختر التاريخ',
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.text3),
+        hintStyle: TextStyle(fontSize: 13, color: AppColors.text3),
         suffixIcon:
-            const Icon(Icons.calendar_today, size: 18, color: AppColors.text3),
+            Icon(Icons.calendar_today, size: 18, color: AppColors.text3),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.rejected, width: 1.5),
+          borderSide: BorderSide(color: AppColors.rejected, width: 1.5),
         ),
       ),
     );
@@ -1207,29 +875,29 @@ class _SelectField extends StatelessWidget {
       validator: required
           ? (v) => (v == null || v.isEmpty) ? 'هذا الحقل مطلوب' : null
           : null,
-      style: const TextStyle(fontSize: 14, color: AppColors.text),
+      style: TextStyle(fontSize: 14, color: AppColors.text),
       decoration: InputDecoration(
         hintText: 'اختر',
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.text3),
+        hintStyle: TextStyle(fontSize: 13, color: AppColors.text3),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.border, width: 1.5),
+          borderSide: BorderSide(color: AppColors.border, width: 1.5),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppColors.rLg),
-          borderSide: const BorderSide(color: AppColors.rejected, width: 1.5),
+          borderSide: BorderSide(color: AppColors.rejected, width: 1.5),
         ),
       ),
     );
@@ -1359,7 +1027,7 @@ class _TableFieldState extends State<_TableField> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppColors.rLg),
         border: Border.all(color: AppColors.border),
         boxShadow: const [
@@ -1396,7 +1064,7 @@ class _TableFieldState extends State<_TableField> {
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Icon(Icons.edit_outlined,
+                child: Icon(Icons.edit_outlined,
                     size: 16, color: AppColors.text2),
               ),
             ),
@@ -1410,7 +1078,7 @@ class _TableFieldState extends State<_TableField> {
                     title,
                     textAlign: TextAlign.right,
                     textDirection: TextDirection.rtl,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppColors.text,
@@ -1425,7 +1093,7 @@ class _TableFieldState extends State<_TableField> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style:
-                          const TextStyle(fontSize: 11, color: AppColors.text3),
+                          TextStyle(fontSize: 11, color: AppColors.text3),
                     ),
                   ],
                 ],
@@ -1443,10 +1111,10 @@ class _TableFieldState extends State<_TableField> {
               alignment: Alignment.center,
               child: Text(
                 '${r + 1}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppColors.onPrimary,
                 ),
               ),
             ),
@@ -1464,7 +1132,7 @@ class _TableFieldState extends State<_TableField> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppColors.rLg),
         border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
         boxShadow: const [
@@ -1504,7 +1172,7 @@ class _TableFieldState extends State<_TableField> {
                   child: Text(
                     isNew ? 'بيانات العنصر' : 'قيد التحرير',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: AppColors.text,
@@ -1521,10 +1189,10 @@ class _TableFieldState extends State<_TableField> {
                   alignment: Alignment.center,
                   child: Text(
                     '${r + 1}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                     ),
                   ),
                 ),
@@ -1537,7 +1205,7 @@ class _TableFieldState extends State<_TableField> {
                 alignment: Alignment.centerRight,
                 child: Text(
                   widget.columns[c],
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: AppColors.text2,
@@ -1550,7 +1218,7 @@ class _TableFieldState extends State<_TableField> {
                 onChanged: (v) => _updateCell(r, c, v),
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 13, color: AppColors.text),
+                style: TextStyle(fontSize: 13, color: AppColors.text),
                 decoration: InputDecoration(
                   isDense: true,
                   contentPadding:
@@ -1559,15 +1227,15 @@ class _TableFieldState extends State<_TableField> {
                   fillColor: AppColors.surface,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppColors.rMd),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: AppColors.border),
                   ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppColors.rMd),
-                    borderSide: const BorderSide(color: AppColors.border),
+                    borderSide: BorderSide(color: AppColors.border),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(AppColors.rMd),
-                    borderSide: const BorderSide(color: AppColors.primary),
+                    borderSide: BorderSide(color: AppColors.primary),
                   ),
                 ),
               ),
@@ -1582,7 +1250,7 @@ class _TableFieldState extends State<_TableField> {
                   onPressed: () => setState(() => _editingRows.remove(r)),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
+                    foregroundColor: AppColors.onPrimary,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(AppColors.rMd),
                     ),
@@ -1619,7 +1287,7 @@ class _TableFieldState extends State<_TableField> {
                   child: Text(
                     '${widget.rows.length} ${widget.rows.length == 1 ? 'عنصر' : 'عناصر'}',
                     style:
-                        const TextStyle(fontSize: 11, color: AppColors.text3),
+                        TextStyle(fontSize: 11, color: AppColors.text3),
                   ),
                 ),
               ),
@@ -1634,7 +1302,7 @@ class _TableFieldState extends State<_TableField> {
                     Text(widget.rows.isEmpty ? 'إضافة عنصر' : 'إضافة عنصر آخر'),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
+                  side: BorderSide(color: AppColors.primary),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(4),
                   ),
@@ -1647,7 +1315,7 @@ class _TableFieldState extends State<_TableField> {
               const SizedBox(height: 6),
               Text(
                 state.errorText!,
-                style: const TextStyle(fontSize: 12, color: AppColors.rejected),
+                style: TextStyle(fontSize: 12, color: AppColors.rejected),
               ),
             ],
           ],
@@ -1674,7 +1342,7 @@ class _NumbersLoadingRow extends StatelessWidget {
         border: Border.all(color: AppColors.border, width: 1.5),
       ),
       alignment: Alignment.center,
-      child: const SizedBox(
+      child: SizedBox(
         width: 18,
         height: 18,
         child: CircularProgressIndicator(
@@ -1695,7 +1363,7 @@ class _HintText extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Icon(Icons.info_outline, size: 13, color: AppColors.accent),
+        Icon(Icons.info_outline, size: 13, color: AppColors.accent),
         const SizedBox(width: 5),
         Expanded(
           child: Text(
@@ -1734,111 +1402,6 @@ class _FieldErrorText extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  SHARED WIDGETS (same patterns as CreateDocumentScreen)
-// ═══════════════════════════════════════════════════════════════════════
-
-class _WorkflowModeSelector extends StatelessWidget {
-  const _WorkflowModeSelector({
-    required this.mode,
-    required this.onChanged,
-  });
-  final WorkflowMode mode;
-  final ValueChanged<WorkflowMode> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _ModeCard(
-            isSelected: mode == WorkflowMode.sequential,
-            icon: Icons.format_list_numbered,
-            title: 'تسلسلي',
-            subtitle: 'يعتمد كل شخص بعد الآخر بالترتيب.',
-            onTap: () => onChanged(WorkflowMode.sequential),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _ModeCard(
-            isSelected: mode == WorkflowMode.parallel,
-            icon: Icons.group_outlined,
-            title: 'متوازي',
-            subtitle: 'الجميع يعتمد بنفس الوقت.',
-            onTap: () => onChanged(WorkflowMode.parallel),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({
-    required this.isSelected,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-  final bool isSelected;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primary : Colors.white,
-          borderRadius: BorderRadius.circular(AppColors.rLg),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.border,
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Colors.white.withValues(alpha: 0.16)
-                    : AppColors.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Icon(icon,
-                  size: 20,
-                  color: isSelected ? AppColors.accentOnDark : AppColors.primary),
-            ),
-            const SizedBox(height: 10),
-            Text(title,
-                style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: isSelected ? Colors.white : AppColors.text)),
-            const SizedBox(height: 2),
-            Text(subtitle,
-                style: TextStyle(
-                    fontSize: 11,
-                    color: isSelected
-                        ? Colors.white.withValues(alpha: 0.78)
-                        : AppColors.text3)),
-          ],
-        ),
-      ),
     );
   }
 }

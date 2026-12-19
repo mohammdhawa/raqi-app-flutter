@@ -1,13 +1,15 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/errors/api_failure.dart';
 import '../../../../shared/widgets/state_views.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_tab_brand_bar.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
+import '../../../requests/presentation/decision_rows.dart' show arabicDayLine, arabicShortDate;
 import '../../domain/attendance_record.dart';
 import '../providers/attendance_history_controller.dart';
 
@@ -19,7 +21,15 @@ import '../providers/attendance_history_controller.dart';
 /// Open to every employee: `my-records` is auth-only, and an employee whose
 /// attendance HR refused has to be able to look up what was refused and why.
 class AttendanceHistoryScreen extends ConsumerStatefulWidget {
-  const AttendanceHistoryScreen({super.key, this.initialDate});
+  const AttendanceHistoryScreen({
+    super.key,
+    this.initialDate,
+    this.asTab = false,
+  });
+
+  /// Shown as the employee's «سجلّي» tab: a tab root, so no back action,
+  /// and bottom padding that clears the floating navbar.
+  final bool asTab;
 
   /// Opens the listing narrowed to this single day — used when an
   /// `attendance_rejected` notification is about an earlier date.
@@ -84,48 +94,97 @@ class _AttendanceHistoryScreenState
         .applyDateRange(from: picked.start, to: picked.end);
   }
 
+  Future<void> _lastSevenDays() async {
+    final state = ref.read(_provider);
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final from = today.subtract(const Duration(days: 6));
+    final on = state.from == from && state.to == today;
+    await ref
+        .read(_provider.notifier)
+        .applyDateRange(from: on ? null : from, to: on ? null : today);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(_provider);
+
+    final header = widget.asTab ? const SunaaTabBrandBar() : null;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          backgroundColor: AppColors.bg,
-          // Light bar: hairline, not the bronze base (that is for dark blocks).
-          shape: const Border(bottom: BorderSide(color: AppColors.border)),
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: true,
-          title: const Text(
-            'سجل الحضور والانصراف',
-            style: TextStyle(
-              color: AppColors.text,
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-            ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (header != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 19),
+                  child: header,
+                )
+              else
+                const SunaaSubnav(context: 'الحضور'),
+              Expanded(child: _buildBody(state)),
+            ],
           ),
-          leading: Padding(
-            padding: const EdgeInsets.all(8),
-            child:
-                _FilterButton(active: state.hasDateFilter, onTap: _pickDateRange),
-          ),
-          actions: [
-            IconButton(
-              onPressed: () => context.pop(),
-              icon: const Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: AppColors.text,
-                size: 20,
-              ),
-            ),
-          ],
         ),
-        body: _buildBody(state),
       ),
     );
+  }
+
+  List<Widget> _topSlivers(AttendanceHistoryState state) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final week = state.from == today.subtract(const Duration(days: 6)) &&
+        state.to == today;
+    final range = state.hasDateFilter
+        ? '${arabicShortDate(state.from!)} — ${arabicShortDate(state.to!)} ${state.to!.year}'
+        : 'كل التواريخ';
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(19, 6, 19, 0),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SunaaPageIntro(
+                title: widget.asTab ? 'سجلّي' : 'سجل الحضور والانصراف',
+                subtitle: widget.asTab
+                    ? 'أوقات الحضور والانصراف'
+                    : 'تسجيلاتك حسب اليوم والموقع',
+              ),
+              const SizedBox(height: 14),
+              SunaaChipWrap(
+                children: [
+                  SunaaChip(
+                    key: const Key('history-filter-week'),
+                    label: 'آخر 7 أيام',
+                    selected: week,
+                    onTap: _lastSevenDays,
+                  ),
+                  SunaaChip(
+                    key: const Key('history-filter-rejected'),
+                    label: 'المرفوضة فقط',
+                    selected: state.rejectedOnly,
+                    onTap: () =>
+                        ref.read(_provider.notifier).toggleRejectedOnly(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _RangeControl(
+                text: range,
+                active: state.hasDateFilter,
+                onTap: _pickDateRange,
+                onClear: () => ref.read(_provider.notifier).applyDateRange(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _buildBody(AttendanceHistoryState state) {
@@ -133,37 +192,72 @@ class _AttendanceHistoryScreenState
       return const AlraqiLoading();
     }
 
+    final bottom = 16 + MediaQuery.paddingOf(context).bottom;
+
+    Widget centre(Widget child) => CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            ..._topSlivers(state),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(19, 36, 19, 0),
+              sliver: SliverToBoxAdapter(child: child),
+            ),
+            SliverToBoxAdapter(child: SizedBox(height: bottom)),
+          ],
+        );
+
     if (state.error != null && state.records.isEmpty) {
       if (state.error!.code == ApiErrorCode.forbidden) {
-        return const EmptyStateView(
+        return centre(const SunaaCentreState(
           icon: Icons.lock_outline,
           title: 'غير مصرح',
-          subtitle: 'ليس لديك صلاحية لعرض سجلات الحضور.',
-        );
+          message: 'ليس لديك صلاحية لعرض سجلات الحضور.',
+          compact: true,
+        ));
       }
-      return ErrorStateView(
-        failure: state.error!,
-        onRetry: () => ref.read(_provider.notifier).refresh(),
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => ref.read(_provider.notifier).refresh(),
+        child: centre(SunaaCentreState(
+          icon: Icons.cloud_off_outlined,
+          title: 'تعذّر التحميل',
+          message: arabicMessageFor(state.error!.code,
+              fallback: state.error!.message),
+          tint: SunaaTint.rose,
+          compact: true,
+          action: SunaaButton.outline(
+            label: 'إعادة المحاولة',
+            icon: Icons.refresh,
+            onPressed: () => ref.read(_provider.notifier).refresh(),
+          ),
+        )),
       );
     }
 
     if (state.isEmpty) {
-      return EmptyStateView(
-        icon: Icons.event_busy_outlined,
-        title: state.rejectedOnly
-            ? 'لا توجد تسجيلات مرفوضة'
-            : state.hasDateFilter
-                ? 'لا توجد سجلات ضمن هذا النطاق'
-                : 'لا توجد سجلات حتى الآن',
-        subtitle: state.hasFilter
-            ? 'جرّب تغيير عوامل التصفية المحددة.'
-            : 'ستظهر هنا سجلات الحضور والانصراف بعد أول تسجيل.',
-        action: state.hasFilter
-            ? TextButton(
-                onPressed: () => ref.read(_provider.notifier).clearFilter(),
-                child: const Text('إزالة عوامل التصفية'),
-              )
-            : null,
+      return RefreshIndicator(
+        color: AppColors.primary,
+        onRefresh: () => ref.read(_provider.notifier).refresh(),
+        child: centre(SunaaCentreState(
+          icon: Icons.event_busy_outlined,
+          title: state.rejectedOnly
+              ? 'لا توجد تسجيلات مرفوضة'
+              : state.hasDateFilter
+                  ? 'لا توجد سجلات ضمن هذا النطاق'
+                  : 'لا توجد سجلات حتى الآن',
+          message: state.hasFilter
+              ? 'جرّب تغيير عوامل التصفية المحددة.'
+              : 'ستظهر هنا سجلات الحضور والانصراف بعد أول تسجيل.',
+          tint: SunaaTint.sage,
+          compact: true,
+          action: state.hasFilter
+              ? SunaaButton.outline(
+                  label: 'إزالة عوامل التصفية',
+                  onPressed: () =>
+                      ref.read(_provider.notifier).clearFilter(),
+                )
+              : null,
+        )),
       );
     }
 
@@ -176,39 +270,29 @@ class _AttendanceHistoryScreenState
         controller: _scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverToBoxAdapter(
-            child: _RejectedFilterChip(
-              selected: state.rejectedOnly,
-              onTap: () => ref.read(_provider.notifier).toggleRejectedOnly(),
-            ),
-          ),
-          if (state.hasDateFilter)
-            SliverToBoxAdapter(
-              child: _FilterBanner(
-                from: state.from!,
-                to: state.to!,
-                onClear: () =>
-                    ref.read(_provider.notifier).applyDateRange(),
-              ),
-            ),
-
-          for (final entry in grouped.entries) ...[
-            SliverToBoxAdapter(child: _DateHeader(label: entry.key)),
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) => Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: _HistoryRecordTile(record: entry.value[index]),
+          ..._topSlivers(state),
+          for (final entry in grouped.entries)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 19),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SunaaSubhead(entry.key, top: 20),
+                    SunaaCardList(
+                      children: [
+                        for (final r in entry.value)
+                          _HistoryRecordTile(record: r),
+                      ],
+                    ),
+                  ],
                 ),
-                childCount: entry.value.length,
               ),
             ),
-          ],
-
           if (state.isLoadingMore)
-            const SliverToBoxAdapter(
+            SliverToBoxAdapter(
               child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
+                padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Center(
                   child: SizedBox(
                     width: 24,
@@ -221,8 +305,9 @@ class _AttendanceHistoryScreenState
                 ),
               ),
             ),
-
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
+          // Clears the floating navbar when shown as a tab (its height is
+          // the shell body's bottom padding); a plain margin otherwise.
+          SliverToBoxAdapter(child: SizedBox(height: bottom)),
         ],
       ),
     );
@@ -250,7 +335,7 @@ class _AttendanceHistoryScreenState
       } else if (date == yesterday) {
         label = 'أمس';
       } else {
-        label = DateFormat('yyyy/MM/dd').format(date);
+        label = arabicDayLine(date);
       }
       groups.putIfAbsent(label, () => []).add(r);
     }
@@ -262,165 +347,72 @@ class _AttendanceHistoryScreenState
 //  FILTER CONTROLS
 // ═══════════════════════════════════════════════════════════════════════
 
-class _FilterButton extends StatelessWidget {
-  const _FilterButton({required this.active, required this.onTap});
-
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Icon(Icons.tune, color: AppColors.text2, size: 20),
-          ),
-          if (active)
-            Positioned(
-              top: -2,
-              left: -2,
-              child: Container(
-                width: 10,
-                height: 10,
-                decoration: const BoxDecoration(
-                  color: AppColors.accent,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Toggles the `rejected=1` filter — the employee's own view of what HR did
-/// not accept. Sits beside the date-range filter rather than replacing it:
-/// the two combine server-side.
-class _RejectedFilterChip extends StatelessWidget {
-  const _RejectedFilterChip({required this.selected, required this.onTap});
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? AppColors.rejected : AppColors.surface,
-              borderRadius: BorderRadius.circular(AppColors.rSm),
-              border: Border.all(
-                color: selected ? AppColors.rejected : AppColors.border,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.gpp_bad_outlined,
-                  size: 16,
-                  color: selected ? Colors.white : AppColors.text2,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'المرفوضة فقط',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    color: selected ? Colors.white : AppColors.text2,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterBanner extends StatelessWidget {
-  const _FilterBanner({
-    required this.from,
-    required this.to,
+/// «نطاق التاريخ · 13 — 17 ديسمبر 2026», opening the range picker.
+class _RangeControl extends StatelessWidget {
+  const _RangeControl({
+    required this.text,
+    required this.active,
+    required this.onTap,
     required this.onClear,
   });
 
-  final DateTime from;
-  final DateTime to;
+  final String text;
+  final bool active;
+  final VoidCallback onTap;
   final VoidCallback onClear;
 
   @override
   Widget build(BuildContext context) {
-    final fmt = DateFormat('yyyy/MM/dd');
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.accentTint,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.event_outlined, color: AppColors.accent, size: 18),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'من ${fmt.format(from)} إلى ${fmt.format(to)}',
-              style: AppTheme.bodyS(),
-            ),
-          ),
-          GestureDetector(
-            onTap: onClear,
-            child: const Icon(Icons.close_rounded, color: AppColors.text2, size: 18),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  SECTION HEADER
-// ═══════════════════════════════════════════════════════════════════════
-
-/// Section header: "اليوم", "أمس", or a date string.
-class _DateHeader extends StatelessWidget {
-  const _DateHeader({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
+    return Material(
+      key: const Key('history-date-range'),
       color: AppColors.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: AppColors.text2,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: AppColors.border),
+      ),
+      child: InkWell(
+        customBorder:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 6, 4),
+          child: Row(
+            children: [
+              Text(
+                'نطاق التاريخ',
+                style: TextStyle(fontSize: 12.5, color: AppColors.text2),
+              ),
+              const Spacer(),
+              Flexible(
+                flex: 3,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.text,
+                  ),
+                ),
+              ),
+              if (active)
+                IconButton(
+                  tooltip: 'إزالة النطاق',
+                  onPressed: onClear,
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close_rounded,
+                      size: 18, color: AppColors.text2),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Icon(Icons.date_range_outlined,
+                      size: 20, color: AppColors.text2),
+                ),
+            ],
+          ),
         ),
-        textAlign: TextAlign.end,
       ),
     );
   }
@@ -438,130 +430,61 @@ class _HistoryRecordTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCheckIn = record.type == AttendanceType.checkIn;
-    // A refusal outranks every other tint — the day did not count, whatever
-    // else is true of the row.
-    final tint = record.isRejected
-        ? AppColors.rejected
-        : record.isMissingCheckout
-            ? AppColors.pending
-            : isCheckIn
-                ? AppColors.approved
-                : AppColors.text2;
     final selfieUrl = record.selfieUrl;
     final workHours = record.workHours;
+    // A refusal outranks every other tint — the day did not count, whatever
+    // else is true of the row.
+    final (IconData icon, SunaaTint tint) = record.isRejected
+        ? (Icons.location_off_outlined, SunaaTint.rose)
+        : record.isMissingCheckout
+            ? (Icons.timelapse_rounded, SunaaTint.wheat)
+            : isCheckIn
+                ? (Icons.login_rounded, SunaaTint.sage)
+                : (Icons.logout_rounded, SunaaTint.sky);
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppColors.rMd),
-            child: SizedBox(
-              width: 52,
-              height: 52,
-              child: selfieUrl != null
-                  ? CachedNetworkImage(
-                      imageUrl: selfieUrl,
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) =>
-                          Container(color: AppColors.surface2),
-                      errorWidget: (_, __, ___) => Container(
-                        color: AppColors.surface2,
-                        child: const Icon(
-                          Icons.person_outline,
-                          color: AppColors.text3,
-                          size: 22,
-                        ),
-                      ),
-                    )
-                  : Container(
-                      color: AppColors.surface2,
-                      child: const Icon(
-                        Icons.person_outline,
-                        color: AppColors.text3,
-                        size: 22,
-                      ),
-                    ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      record.type.arabicLabel,
-                      style: AppTheme.label().copyWith(
-                        decoration: record.isRejected
-                            ? TextDecoration.lineThrough
-                            : null,
-                        color: record.isRejected ? AppColors.text2 : null,
-                      ),
-                    ),
-                    if (record.isRejected) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        '· غير مقبول',
-                        style: AppTheme.captionS(color: AppColors.rejected)
-                            .copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ] else if (record.isMissingCheckout) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        '· بدون انصراف',
-                        style: AppTheme.captionS(color: AppColors.pendingText)
-                            .copyWith(fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ],
+    final lines = <String>[
+      if (record.isRejected) record.rejectionReasonLabel,
+      // HR's note, when they left one — often the only thing that tells the
+      // employee what to do differently next time.
+      if (record.isRejected && (record.rejectionNote?.isNotEmpty ?? false))
+        'ملاحظة: ${record.rejectionNote}',
+      if (!record.isRejected && record.isMissingCheckout) 'بدون انصراف',
+      // Worked hours are carried on the checkout row — a refused one
+      // contributed none.
+      if (!isCheckIn && workHours != null && !record.isRejected)
+        'ساعات العمل: ${formatWorkHours(workHours)}',
+    ];
+
+    return SunaaRow(
+      key: ValueKey('history-record-${record.id}'),
+      title: record.isRejected
+          ? '${record.type.arabicLabel} · غير مقبول'
+          : 'تسجيل ${record.type.arabicLabel}',
+      subtitle: lines.isEmpty ? null : lines.join(' · '),
+      leading: selfieUrl != null
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 37,
+                height: 37,
+                child: CachedNetworkImage(
+                  imageUrl: selfieUrl,
+                  fit: BoxFit.cover,
+                  placeholder: (_, __) => SunaaRowIcon(icon, tint: tint),
+                  errorWidget: (_, __, ___) => SunaaRowIcon(icon, tint: tint),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  DateFormat('HH:mm').format(record.recordedAt),
-                  style: AppTheme.captionS(color: AppColors.text2),
-                ),
-                if (record.isRejected) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    record.rejectionReasonLabel,
-                    style: AppTheme.captionS(color: AppColors.rejected),
-                  ),
-                  // HR's note, when they left one — often the only thing that
-                  // tells the employee what to do differently next time.
-                  if (record.rejectionNote?.isNotEmpty ?? false) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'ملاحظة: ${record.rejectionNote}',
-                      style: AppTheme.captionS(color: AppColors.text2),
-                    ),
-                  ],
-                ],
-                // Worked hours are carried on the checkout row — a refused one
-                // contributed none.
-                if (!isCheckIn && workHours != null && !record.isRejected) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    'ساعات العمل: ${formatWorkHours(workHours)}',
-                    style: AppTheme.captionS(color: AppColors.text2),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+              ),
+            )
+          : SunaaRowIcon(icon, tint: tint),
+      trailing: Text(
+        DateFormat('HH:mm', 'en').format(record.recordedAt),
+        textDirection: TextDirection.ltr,
+        style: TextStyle(
+          fontFamily: 'Inter',
+          fontSize: 15,
+          color: record.isRejected ? AppColors.text3 : AppColors.text,
+          decoration: record.isRejected ? TextDecoration.lineThrough : null,
+        ),
       ),
     );
   }

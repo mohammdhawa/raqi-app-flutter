@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_constants.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 
 /// A single attachment the user picked from their device, kept in memory
 /// until the document is submitted.
@@ -83,66 +85,40 @@ class AttachmentsField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (attachments.isEmpty) return _buildEmpty();
+    final canAdd = attachments.length < AppConstants.maxAttachments;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < attachments.length; i++)
-          _AttachmentRow(
-            attachment: attachments[i],
-            onRemove: () => onRemove(i),
-          ),
-        const SizedBox(height: 4),
-        if (attachments.length < AppConstants.maxAttachments) _addMoreButton(),
-      ],
-    );
-  }
-
-  Widget _buildEmpty() {
-    return GestureDetector(
-      onTap: onPick,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppColors.rLg),
-          border: Border.all(color: AppColors.border, width: 1.5),
-        ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.attach_file, size: 18, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text(
-              'إضافة مرفقات',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
+        if (attachments.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SunaaCardList(
+              children: [
+                for (var i = 0; i < attachments.length; i++)
+                  _AttachmentRow(
+                    attachment: attachments[i],
+                    onRemove: () => onRemove(i),
+                  ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _addMoreButton() {
-    return SizedBox(
-      height: 40,
-      child: OutlinedButton.icon(
-        onPressed: onPick,
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: AppColors.primary, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
           ),
-          foregroundColor: AppColors.primary,
-          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        if (canAdd)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: SunaaPillButton(
+              key: const ValueKey('attachments-add'),
+              label: attachments.isEmpty ? 'مرفقات إضافية' : 'إضافة مرفق آخر',
+              onPressed: onPick,
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 7),
+          child: Text(
+            'اختياري · حتى ${AppConstants.maxAttachments} ملفات، 50 ميجابايت للملف',
+            style: TextStyle(fontSize: 11, color: AppColors.text3),
+          ),
         ),
-        icon: const Icon(Icons.add, size: 18),
-        label: const Text('إضافة مرفق آخر'),
-      ),
+      ],
     );
   }
 }
@@ -158,70 +134,21 @@ class _AttachmentRow extends StatelessWidget {
     final ext = attachment.name.contains('.')
         ? attachment.name.split('.').last.toUpperCase()
         : 'FILE';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-        border: Border.all(color: AppColors.border, width: 1),
+    return SunaaRow(
+      title: attachment.name,
+      titleMaxLines: 1,
+      subtitleWidget: Text(
+        '$ext · ${_formatSize(attachment.size)}',
+        textDirection: TextDirection.ltr,
+        style: TextStyle(fontSize: 11, color: AppColors.text2),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              ext,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-                letterSpacing: 0.5,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  attachment.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatSize(attachment.size),
-                  style: const TextStyle(fontSize: 11, color: AppColors.text2),
-                ),
-              ],
-            ),
-          ),
-          GestureDetector(
-            onTap: onRemove,
-            child: Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Icon(Icons.close, size: 16, color: AppColors.text3),
-            ),
-          ),
-        ],
+      leading:
+          const SunaaRowIcon(Icons.attach_file_rounded, tint: SunaaTint.sky),
+      trailing: IconButton(
+        tooltip: 'إزالة المرفق',
+        onPressed: onRemove,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(Icons.close_rounded, size: 18, color: AppColors.text3),
       ),
     );
   }

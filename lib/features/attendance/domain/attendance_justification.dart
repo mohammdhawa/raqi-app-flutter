@@ -27,11 +27,15 @@ const justificationAttachmentMaxBytes = 5 * 1024 * 1024;
 enum JustificationStatus {
   pending,
   approved,
-  rejected;
+  rejected,
+
+  /// The employee took it back, with its attempt, before HR decided.
+  withdrawn;
 
   static JustificationStatus fromApi(Object? raw) => switch (raw) {
         'approved' => JustificationStatus.approved,
         'rejected' => JustificationStatus.rejected,
+        'withdrawn' => JustificationStatus.withdrawn,
         _ => JustificationStatus.pending,
       };
 }
@@ -55,6 +59,7 @@ class AttendanceJustification {
     this.attemptedAt,
     this.geoStatusLabel,
     this.workLocationName,
+    this.canWithdraw = false,
   });
 
   final int id;
@@ -75,6 +80,10 @@ class AttendanceJustification {
   final DateTime? attemptedAt;
   final String? geoStatusLabel;
   final String? workLocationName;
+
+  /// Still pending, so the employee may withdraw it (with its attempt) —
+  /// the attempt's `can_withdraw`. False from a server without withdrawal.
+  final bool canWithdraw;
 
   bool get isCheckIn => attemptType != 'check_out';
 
@@ -103,6 +112,7 @@ class AttendanceJustification {
       attemptedAt: _date(attempt['attempted_at']),
       geoStatusLabel: _str(attempt['geo_status_label']),
       workLocationName: _str(location['name']),
+      canWithdraw: attempt['can_withdraw'] == true,
     );
   }
 }

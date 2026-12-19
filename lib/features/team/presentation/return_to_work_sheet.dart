@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/sunaa_page.dart';
 import '../data/team_repository.dart';
 import '../domain/team_day.dart';
 
@@ -22,13 +22,8 @@ Future<ReturnToWorkResult?> showReturnToWorkSheet(
   required TeamLeaveRow row,
   required DateTime suggestedDate,
 }) {
-  return showModalBottomSheet<ReturnToWorkResult>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
-    ),
+  return showSunaaSheet<ReturnToWorkResult>(
+    context,
     builder: (_) => _ReturnToWorkSheet(row: row, suggestedDate: suggestedDate),
   );
 }
@@ -123,130 +118,90 @@ class _ReturnToWorkSheetState extends ConsumerState<_ReturnToWorkSheet> {
   @override
   Widget build(BuildContext context) {
     final row = widget.row;
-    final fmt = DateFormat('yyyy/MM/dd');
-    final end = row.endDate == null ? '—' : fmt.format(row.endDate!);
+    final end = row.endDate == null ? '—' : _arabicDate(row.endDate!);
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+    return SunaaSheet(
+      key: const Key('return-to-work-sheet'),
+      title: 'تسجيل العودة للعمل',
+      subtitle: '${row.name} عاد قبل انتهاء ${row.leaveTypeName ?? 'إجازته'} '
+          '(حتى $end).',
+      actions: [
+        SunaaButton(
+          key: const Key('return-to-work-confirm'),
+          label: 'تأكيد العودة',
+          icon: Icons.check_rounded,
+          loading: _saving,
+          onPressed: _saving ? null : _submit,
         ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            key: const Key('return-to-work-sheet'),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'تسجيل العودة للعمل',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${row.name} عاد قبل انتهاء ${row.leaveTypeName ?? 'إجازته'} '
-                  '(حتى $end).',
-                  style: const TextStyle(color: AppColors.text2, height: 1.6),
-                ),
-                const SizedBox(height: 14),
-                InkWell(
-                  onTap: _saving ? null : _pick,
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      labelText: 'تاريخ العودة',
-                      suffixIcon: const Icon(Icons.calendar_today_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                    child: Text(
-                      fmt.format(_returnedOn),
-                      key: const Key('return-to-work-date'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _reason,
-                  enabled: !_saving,
-                  maxLines: 2,
-                  maxLength: 2000,
-                  decoration: InputDecoration(
-                    labelText: 'ملاحظة (اختياري)',
-                    hintText: 'تصل إلى الموظف مع الإشعار',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSoft,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    _wholeLeaveCancelled
-                        ? 'عاد في أول يوم من الإجازة، لذا ستُلغى الإجازة كاملة '
-                            'وتعود أيامها إلى رصيده.'
-                        : 'تنتهي الإجازة في اليوم السابق لتاريخ العودة، وتعود '
-                            'الأيام المتبقية إلى رصيده. يصله إشعار بذلك، '
-                            'ويستطيع تسجيل الحضور مباشرة.',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.6,
-                      color: AppColors.text,
-                    ),
-                  ),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    _error!,
-                    style: const TextStyle(color: AppColors.rejected),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: _saving ? null : _submit,
-                        child: _saving
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('تأكيد العودة'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    TextButton(
-                      onPressed:
-                          _saving ? null : () => Navigator.of(context).pop(),
-                      child: const Text('إلغاء'),
-                    ),
-                  ],
-                ),
-              ],
+        const SizedBox(height: 10),
+        SunaaButton.outline(
+          label: 'إلغاء',
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+        ),
+      ],
+      children: [
+        SunaaField(
+          label: 'تاريخ العودة',
+          child: SunaaControl(
+            text: _arabicDate(_returnedOn),
+            icon: Icons.calendar_month_outlined,
+            onTap: _saving ? null : _pick,
+            key: const Key('return-to-work-date'),
+          ),
+        ),
+        SunaaField(
+          label: 'ملاحظة (اختياري)',
+          top: 14,
+          child: TextField(
+            controller: _reason,
+            enabled: !_saving,
+            minLines: 1,
+            maxLines: 3,
+            maxLength: 2000,
+            decoration: const InputDecoration(
+              hintText: 'تصل إلى الموظف مع الإشعار',
+              counterText: '',
             ),
           ),
         ),
-      ),
+        const SizedBox(height: 14),
+        SunaaNote(
+          _wholeLeaveCancelled
+              ? 'عاد في أول يوم من الإجازة، لذا ستُلغى الإجازة كاملة '
+                  'وتعود أيامها إلى رصيده.'
+              : 'تنتهي الإجازة في اليوم السابق لتاريخ العودة، وتعود '
+                  'الأيام المتبقية إلى رصيده. يصله إشعار بذلك، '
+                  'ويستطيع تسجيل الحضور مباشرة.',
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            _error!,
+            style: TextStyle(fontSize: 12.5, color: AppColors.rejected),
+          ),
+        ],
+      ],
     );
   }
 }
+
+const _arMonths = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+String _arabicDate(DateTime d) =>
+    '${d.day} ${_arMonths[d.month - 1]} ${d.year}';
 
 /// The backend explains a refusal in English; say it in the app's language.
 @visibleForTesting

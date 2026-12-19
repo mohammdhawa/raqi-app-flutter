@@ -7,6 +7,7 @@ import '../../core/providers/app_info_provider.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/sunaa_building_art.dart';
 import '../app_update/domain/app_release.dart';
 import '../app_update/presentation/app_update_providers.dart';
 import '../auth/presentation/providers/auth_controller.dart';
@@ -97,99 +98,82 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
+    final size = MediaQuery.sizeOf(context);
     final version = ref.watch(appVersionProvider);
 
     return Scaffold(
-      backgroundColor: AppColors.bg,
+      backgroundColor: AppColors.hero,
       body: Stack(
         children: [
-          // 1 ─ Radial-gradient ornament (centred ~50 % x, ~30 % y)
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment(0.0, -0.4),
-                  radius: 0.55,
-                  colors: [
-                    Color(0x12857245), // rgba(200,163,107, ~0.07)
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
+          // 1 ─ The towers and crane rising from the bottom edge.
+          Positioned(
+            left: -size.width * 0.12,
+            right: -size.width * 0.04,
+            bottom: 0,
+            height: size.height * 0.46,
+            child: const SunaaBuildingArt(fadeEnd: false, opacity: 0.85),
           ),
 
-          // 2 ─ Brand column (shifted ~10 % above centre)
+          // 2 ─ Brand column, a little above centre.
           Align(
-            alignment: const Alignment(0.0, -0.18),
+            alignment: const Alignment(0.0, -0.08),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Logo — vertical lockup, 42 % of screen width
                 Image.asset(
-                  'assets/sunaa-lockup.png',
-                  width: screenWidth * 0.42,
+                  'assets/sunaa-mark-on-dark.png',
+                  width: 74,
                   fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox(height: 74),
                 ),
-
+                const SizedBox(height: 16),
+                Text(
+                  'SUNAA',
+                  textDirection: TextDirection.ltr,
+                  style: AppTheme.latin(
+                    size: 24,
+                    weight: FontWeight.w700,
+                    letterSpacing: 6,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'صُنع للإنشاءات',
+                  style: TextStyle(fontSize: 14, color: AppColors.heroText2),
+                ),
                 const SizedBox(height: 24),
-
-                // Gold horizontal rule
-                Container(width: 40, height: 2, color: AppColors.accent),
-
-                const SizedBox(height: 18),
-
-                // Subtitle
-                const Text(
-                  'سير اعتماد المستندات',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
-                    color: AppColors.text2,
+                // Indeterminate progress bar.
+                SizedBox(
+                  width: 78,
+                  height: 3,
+                  child: AnimatedBuilder(
+                    animation: _barAnimation,
+                    builder: (context, _) => CustomPaint(
+                      size: const Size(78, 3),
+                      painter: _ShimmerBarPainter(
+                        progress: _barAnimation.value,
+                        trackColor: Colors.white.withValues(alpha: 0.22),
+                        fillColor: AppColors.accentOnDark,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
-          // 3 ─ Indeterminate progress bar (130 dp from bottom)
+          // 3 ─ Version caption.
           Positioned(
-            bottom: 130,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: SizedBox(
-                width: 120,
-                height: 4,
-                child: AnimatedBuilder(
-                  animation: _barAnimation,
-                  builder: (context, _) {
-                    return CustomPaint(
-                      size: const Size(120, 4),
-                      painter: _ShimmerBarPainter(
-                        progress: _barAnimation.value,
-                        trackColor: AppColors.accentSoft,
-                        fillColor: AppColors.accent,
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-
-          // 4 ─ Version caption (100 dp from bottom)
-          Positioned(
-            bottom: 100,
+            bottom: 18 + MediaQuery.viewPaddingOf(context).bottom,
             left: 0,
             right: 0,
             child: Text(
-              'v $version · 2025',
+              'v $version',
               textAlign: TextAlign.center,
               style: AppTheme.latin(
                 size: 10,
-                color: AppColors.text3,
+                color: Colors.white.withValues(alpha: 0.55),
                 letterSpacing: 2,
               ),
             ),
@@ -224,7 +208,7 @@ class _ShimmerBarPainter extends CustomPainter {
     );
 
     // Sliding fill (~35 % wide)
-    const fillRatio = 0.35;
+    const fillRatio = 0.42;
     final fillW = size.width * fillRatio;
     final left = (size.width - fillW) * progress;
 

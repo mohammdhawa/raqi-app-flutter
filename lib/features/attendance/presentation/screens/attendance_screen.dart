@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,16 +10,17 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/domain/user.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
-import '../../../auth/presentation/widgets/direct_manager_card.dart';
 import '../../../auth/presentation/widgets/session_staleness_notice.dart';
 import '../../../app_update/presentation/update_available_banner.dart';
 import '../../../app_update/presentation/whats_new_sheet.dart';
-import '../../../notifications/presentation/widgets/notification_bell_icon.dart';
 import '../../domain/attendance_record.dart';
-import '../../domain/attendance_window.dart';
 import '../../domain/pending_attendance_record.dart' show AttendanceSyncStatus;
 import '../../domain/today_attendance_item.dart';
-import '../providers/attendance_capture_recovery.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
+import '../../../requests/presentation/decision_rows.dart' show arabicDayLine;
+import '../attendance_action.dart';
+import '../attendance_nav_state.dart';
 import '../providers/attendance_controller.dart';
 import '../providers/attendance_queue_controller.dart';
 import '../providers/leave_providers.dart';
@@ -32,135 +36,9 @@ import '../widgets/sync_status_badge.dart';
 class AttendanceScreen extends ConsumerWidget {
   const AttendanceScreen({super.key});
 
-  Future<void> _confirmAndLogout(BuildContext context, WidgetRef ref) async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('هل أنت متأكد من تسجيل الخروج؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'خروج',
-              style: TextStyle(color: AppColors.rejected),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (shouldLogout == true) {
-      await ref.read(authControllerProvider.notifier).logout();
-    }
-  }
-
-  Future<void> _handleTap(
-    BuildContext context,
-    WidgetRef ref,
-    AttendanceType nextType,
-  ) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final notifier = ref.read(attendanceControllerProvider.notifier);
-    final ok = await notifier.checkInOrOut(nextType);
-    if (!context.mounted) return;
-
-    final result = ref.read(attendanceControllerProvider);
-    if (ok) {
-      messenger.showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.approved,
-          content: Text(
-            result.captureSuccess ??
-                (nextType == AttendanceType.checkIn
-                    ? 'تم تسجيل الحضور — جارٍ المزامنة في الخلفية.'
-                    : 'تم تسجيل الانصراف — جارٍ المزامنة في الخلفية.'),
-          ),
-        ),
-      );
-      notifier.clearCaptureError();
-      return;
-    }
-
-    final refusal = result.attemptRefusal;
-    final justifiableId = result.justifiableAttemptId;
-    final error = result.captureError;
-    notifier.clearCaptureError();
-    if (refusal != null) {
-      // The server looked at the attempt and did not record it. A dialog,
-      // not a SnackBar: the reason (outside the work location, location
-      // unverified, an attendance rule) needs reading, and must not vanish.
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            icon: const Icon(Icons.location_off_outlined,
-                color: AppColors.rejected),
-            title: Text(nextType == AttendanceType.checkIn
-                ? 'لم يُسجَّل الحضور'
-                : 'لم يُسجَّل الانصراف'),
-            content: Text(justifiableId == null
-                ? refusal
-                : '$refusal\n\nإن كان لديك سبب مقبول (مهمة رسمية، زيارة '
-                    'ميدانية، مشكلة في تحديد الموقع…) يمكنك إرسال تبرير '
-                    'تراجعه الموارد البشرية.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('حسناً'),
-              ),
-              if (justifiableId != null)
-                FilledButton(
-                  key: const Key('refusal-justify-button'),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    context.push('/attendance/justify/$justifiableId');
-                  },
-                  child: const Text('إرسال تبرير'),
-                ),
-            ],
-          ),
-        ),
-      );
-    } else if (error != null) {
-      messenger.showSnackBar(
-        SnackBar(backgroundColor: AppColors.rejected, content: Text(error)),
-      );
-    }
-  }
-
-  /// Shows startup capture recovery's one-shot result — a check-in/out
-  /// finished after the OS killed the app mid-camera, or one that could not
-  /// be. Post-frame rather than ref.listen: recovery usually finishes before
-  /// this screen first builds, and a listener never sees a value that was
-  /// already set when it subscribed.
-  void _showCaptureNotice(BuildContext context, WidgetRef ref) {
-    final notice = ref.watch(attendanceCaptureNoticeProvider);
-    if (notice == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Identity check: several builds can queue a callback for one notice.
-      if (!context.mounted ||
-          !identical(ref.read(attendanceCaptureNoticeProvider), notice)) {
-        return;
-      }
-      ref.read(attendanceCaptureNoticeProvider.notifier).state = null;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor:
-              notice.isError ? AppColors.rejected : AppColors.approved,
-          content: Text(notice.message),
-        ),
-      );
-    });
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    _showCaptureNotice(context, ref);
+    showAttendanceCaptureNotice(context, ref);
     // A queued record the server rejects is surfaced inline on its own row in
     // "today's records" below (a red, dismissible tile carrying the server's
     // Arabic message). We deliberately don't also raise a global SnackBar for
@@ -172,505 +50,292 @@ class AttendanceScreen extends ConsumerWidget {
     final controllerState = ref.watch(attendanceControllerProvider);
     final todayRecords = ref.watch(todayAttendanceProvider);
     final pendingCount = ref.watch(pendingAttendanceCountProvider);
-    final topPadding = MediaQuery.of(context).padding.top;
-    // Home when this page is the bottom of the stack — not "nothing can pop":
-    // a sheet or dialog over the home (the what's-new sheet on launch) makes
-    // canPop() true, and a rebuild while it was open left the header showing
-    // a back arrow instead of logout after it closed.
-    final isHome = ModalRoute.of(context)?.isFirst ?? true;
-    final nextType = status?.opposite ?? AttendanceType.checkIn;
-
-    // Pre-disable the tapped action whenever we can already predict the server
-    // will reject it — cutting down on failed round-trips. The server still has
-    // the final say either way.
-    String? disabledReason;
-    if (nextType == AttendanceType.checkIn) {
-      // Blocked once the day is complete or on approved leave. A checkout for
-      // today (missing-checkout records are excluded upstream) means the
-      // single daily shift is already done — no second check-in.
-      // checkInBlockedReason stays in the chain even though the calendar no
-      // longer blocks anything: it is the one hook a future day-off rule
-      // would come back through.
-      if (status == AttendanceType.checkOut) {
-        disabledReason = 'لقد أكملت دوام اليوم — تم تسجيل الحضور والانصراف.';
-      } else {
-        disabledReason = checkInBlockedReason(DateTime.now());
-        if (disabledReason == null &&
-            ref.watch(approvedLeaveTodayProvider).valueOrNull != null) {
-          disabledReason = 'لديك إجازة معتمدة اليوم — لا حاجة لتسجيل الحضور.';
-        }
-      }
-    } else {
-      // Checking out: block until the backend's minimum check-in→checkout gap
-      // has elapsed, showing a live countdown while it hasn't.
-      disabledReason = ref.watch(checkOutBlockedReasonProvider);
-    }
+    final nextType = ref.watch(attendanceNextTypeProvider);
+    // Shared with the navbar's raised button: the same pre-flight blocks.
+    final disabledReason = ref.watch(attendanceBlockReasonProvider);
+    final attendanceContext = controllerState.attendanceContext;
+    final isCheckIn = nextType == AttendanceType.checkIn;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        body: Column(
-          children: [
-            _AttendanceHeader(
-              topPadding: topPadding,
-              user: user,
-              isHome: isHome,
-              onLogout: () => _confirmAndLogout(context, ref),
-            ),
-            const SessionStalenessNotice(),
-            const UpdateAvailableBanner(),
-            const WhatsNewLauncher(),
-            Expanded(
-              child: RefreshIndicator(
-                color: AppColors.primary,
-                // Both halves of the status: the local queue AND today's
-                // server records. Refreshing only the queue left a refusal
-                // filed by HR invisible — the one change the employee cannot
-                // cause themselves, and the one that decides which button
-                // they get.
-                onRefresh: () async {
-                  await Future.wait([
-                    ref.read(attendanceQueueProvider.notifier).refresh(),
-                    ref.read(attendanceControllerProvider.notifier).reload(),
-                  ]);
-                  ref.invalidate(approvedLeaveTodayProvider);
-                },
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-                  children: [
-                    _StatusCard(
-                      status: status,
-                      isLoading: controllerState.isBootstrapping,
-                    ),
-                    const SizedBox(height: 18),
-                    _CheckInOutButton(
-                      nextType: nextType,
-                      isCapturing: controllerState.isCapturing,
-                      disabledReason: disabledReason,
-                      onTap: () => _handleTap(context, ref, nextType),
-                    ),
-                    if (controllerState.attendanceContext.onlineOnly) ...[
-                      const SizedBox(height: 14),
-                      _LiveAttendanceNote(
-                        workLocationName:
-                            controllerState.attendanceContext.workLocationName,
-                      ),
-                    ],
-                    if (pendingCount > 0) ...[
-                      const SizedBox(height: 14),
-                      _PendingBanner(count: pendingCount),
-                    ],
-
-                    // ── Leave management ──
-                    const SizedBox(height: 18),
-                    const _ApprovedLeaveBanner(),
-                    LeaveBalanceCard(
-                      onTap: () => context.push('/attendance/leave'),
-                    ),
-                    if (user?.directManager != null) ...[
-                      const SizedBox(height: 12),
-                      const DirectManagerCard(),
-                    ],
-                    if (user?.isDesignatedUnitManager == true) ...[
-                      const SizedBox(height: 12),
-                      OutlinedButton.icon(
-                        key: const Key('open-my-team'),
-                        onPressed: () => context.push('/my-team'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.primary,
-                          side: const BorderSide(color: AppColors.border),
-                          minimumSize: const Size.fromHeight(46),
-                        ),
-                        icon: const Icon(Icons.account_tree_outlined, size: 18),
-                        label: const Text('فريقي'),
-                      ),
-                    ],
-                    AttendanceManagerActions(
-                      user: user,
-                      onRequest: () => context.push('/attendance/leave/new'),
-                      onApprovals: () =>
-                          context.push('/attendance/leave', extra: {'tab': 1}),
-                    ),
-
-                    const SizedBox(height: 28),
-                    Row(
-                      children: [
-                        Text('سجلات اليوم', style: AppTheme.heading3()),
-                        const Spacer(),
-                        // Open to everyone: `/attendance/my-records` is
-                        // auth-only and returns just the caller's own rows.
-                        // Gating this on canViewAttendance left the employees
-                        // who get refusal notifications — exactly the people
-                        // told to go look — with nowhere to look. The screen
-                        // keeps its 403 empty state as the backstop.
-                        TextButton(
-                          onPressed: () => context.push('/attendance/history'),
-                          child: const Text('السجل الكامل'),
-                        ),
-                      ],
-                    ),
-                    if (todayRecords.isEmpty)
-                      const _TodayEmptyState()
-                    else
-                      ...todayRecords.map(
-                        (r) => Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: _TodayRecordTile(record: r),
-                        ),
-                      ),
-                  ],
+        bottomNavigationBar: SunaaActionBar(
+          top: disabledReason == null
+              ? null
+              : Text(
+                  disabledReason,
+                  key: const Key('attendance-block-reason'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.pendingText,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
+          children: [
+            SunaaButton(
+              key: const Key('attendance-capture'),
+              label: controllerState.isCapturing
+                  ? 'جارٍ تحديد الموقع والتقاط الصورة…'
+                  : (isCheckIn ? 'تسجيل الحضور' : 'تسجيل الانصراف'),
+              icon: isCheckIn
+                  ? Icons.fingerprint_rounded
+                  : Icons.logout_rounded,
+              loading: controllerState.isCapturing,
+              onPressed: (controllerState.isCapturing || disabledReason != null)
+                  ? null
+                  : () => performAttendanceCapture(context, ref, nextType),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const SunaaSubnav(context: 'دوامي'),
+              const SessionStalenessNotice(),
+              const UpdateAvailableBanner(),
+              const WhatsNewLauncher(),
+              Expanded(
+                child: RefreshIndicator(
+                  color: AppColors.primary,
+                  // Both halves of the status: the local queue AND today's
+                  // server records. Refreshing only the queue left a refusal
+                  // filed by HR invisible — the one change the employee cannot
+                  // cause themselves, and the one that decides which button
+                  // they get.
+                  onRefresh: () async {
+                    await Future.wait([
+                      ref.read(attendanceQueueProvider.notifier).refresh(),
+                      ref.read(attendanceControllerProvider.notifier).reload(),
+                    ]);
+                    ref.invalidate(approvedLeaveTodayProvider);
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(19, 6, 19, 28),
+                    children: [
+                      SunaaPageIntro(
+                        title: 'الحضور والانصراف',
+                        subtitle: '${arabicDayLine(DateTime.now())} '
+                            '${DateTime.now().year}',
+                      ),
+                      const SizedBox(height: 16),
+                      _AttendanceHero(
+                        status: status,
+                        isLoading: controllerState.isBootstrapping,
+                      ),
+                      if (pendingCount > 0) ...[
+                        const SizedBox(height: 12),
+                        _PendingBanner(count: pendingCount),
+                      ],
+                      const _ApprovedLeaveBanner(),
+                      if (attendanceContext.onlineOnly ||
+                          attendanceContext.workLocationName != null) ...[
+                        const SunaaSubhead('موقع العمل', top: 20),
+                        _LiveAttendanceNote(
+                          workLocationName: attendanceContext.workLocationName,
+                          onlineOnly: attendanceContext.onlineOnly,
+                        ),
+                      ],
 
-// ═══════════════════════════════════════════════════════════════════════
-//  APP BAR
-// ═══════════════════════════════════════════════════════════════════════
+                      const SunaaSubhead('دوامي', top: 20),
+                      SunaaCardList(
+                        children: [
+                          // Open to everyone: `/attendance/my-records` is
+                          // auth-only and returns just the caller's own rows.
+                          // The screen keeps its 403 empty state as the
+                          // backstop.
+                          SunaaRow(
+                            key: const Key('attendance-history-link'),
+                            title: 'سجل الدوام',
+                            subtitle: 'التسجيلات ووقت العمل لكل يوم',
+                            leading: const SunaaRowIcon(
+                              Icons.schedule_rounded,
+                              tint: SunaaTint.sky,
+                            ),
+                            trailing: const SunaaChevron(),
+                            onTap: () => context.push('/attendance/history'),
+                          ),
+                          SunaaRow(
+                            key: const Key('my-justifications-link'),
+                            title: 'تبريراتي',
+                            subtitle: 'متابعة التبريرات المرسلة',
+                            leading: const SunaaRowIcon(
+                              Icons.chat_outlined,
+                              tint: SunaaTint.wheat,
+                            ),
+                            trailing: const SunaaChevron(),
+                            onTap: () =>
+                                context.push('/attendance/justifications'),
+                          ),
+                          if (user?.isDesignatedUnitManager == true)
+                            SunaaRow(
+                              key: const Key('open-my-team'),
+                              title: 'فريقي',
+                              subtitle: 'الموظفون الذين يتبعونك',
+                              leading: const SunaaRowIcon(
+                                Icons.account_tree_outlined,
+                                tint: SunaaTint.lav,
+                              ),
+                              trailing: const SunaaChevron(),
+                              onTap: () => context.push('/my-team'),
+                            ),
+                        ],
+                      ),
 
-class _AttendanceHeader extends StatelessWidget {
-  const _AttendanceHeader({
-    required this.topPadding,
-    required this.user,
-    required this.isHome,
-    required this.onLogout,
-  });
+                      // ── Leave management ──
+                      const SizedBox(height: 14),
+                      LeaveBalanceCard(
+                        onTap: () => context.push('/attendance/leave'),
+                      ),
+                      AttendanceManagerActions(
+                        user: user,
+                        onRequest: () => context.push('/attendance/leave/new'),
+                        onApprovals: () => context
+                            .push('/attendance/leave', extra: {'tab': 1}),
+                      ),
 
-  final double topPadding;
-  final User? user;
-  final bool isHome;
-  final VoidCallback onLogout;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: AppColors.primary,
-      child: Stack(
-        children: [
-          // Radial gold gradient highlight — bottom-right
-          Positioned(
-            bottom: 0,
-            right: 0,
-            width: 90,
-            height: 90,
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.center,
-                  radius: 0.7,
-                  colors: [Color(0x2E857245), Colors.transparent],
+                      SunaaSubhead(
+                        'سجلات اليوم',
+                        meta: 'السجل الكامل',
+                        onMeta: () => context.push('/attendance/history'),
+                        top: 22,
+                      ),
+                      if (todayRecords.isEmpty)
+                        const _TodayEmptyState()
+                      else
+                        ...todayRecords.map(
+                          (r) => Padding(
+                            padding: const EdgeInsets.only(bottom: 10),
+                            child: _TodayRecordTile(record: r),
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      const SunaaNote(
+                        'يتطلب التسجيل موقعك وصورة شخصية. تُزامن التسجيلات '
+                        'المحفوظة عند عودة الاتصال.',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-
-          Padding(
-            padding: EdgeInsets.fromLTRB(12, topPadding + 10, 12, 16),
-            child: Row(
-              children: [
-                // Trailing (left in RTL): leading action — logout on the
-                // employee home, back arrow when pushed for other roles.
-                if (isHome)
-                  _HeaderIconBtn(icon: Icons.logout, onTap: onLogout)
-                else
-                  _HeaderIconBtn(
-                    icon: Icons.arrow_forward_ios_rounded,
-                    onTap: () => context.pop(),
-                  ),
-                const SizedBox(width: 8),
-                const NotificationBellIcon(),
-                const SizedBox(width: 8),
-                // Same reasoning as the «السجل الكامل» button below: own
-                // records are readable by any authenticated user.
-                _HeaderIconBtn(
-                  icon: Icons.history_rounded,
-                  onTap: () => context.push('/attendance/history'),
-                ),
-                // HR's home is this screen, so the team board is reached from
-                // here; a manager arriving from documents has it there too.
-                if (user?.canViewTeam ?? false) ...[
-                  const SizedBox(width: 8),
-                  _HeaderIconBtn(
-                    key: const Key('header-team-button'),
-                    icon: Icons.groups_outlined,
-                    onTap: () => context.push('/team'),
-                  ),
-                ],
-
-                const Spacer(),
-
-                // Title (center)
-                Column(
-                  children: [
-                    const Text(
-                      'الحضور والانصراف',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    if (user != null)
-                      Text(
-                        '${user!.name} · ${user!.role ?? 'صلاحيات محدودة'}',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.textOnDark2,
-                        ),
-                      ),
-                  ],
-                ),
-
-                const Spacer(),
-
-                // Leading (right in RTL): logo → tap to open About
-                GestureDetector(
-                  onTap: () => context.push('/about'),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Center(
-                      child: Image.asset(
-                        'assets/sunaa-mark-on-dark.png',
-                        width: 26,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.assured_workload_outlined,
-                          color: AppColors.accentOnDark,
-                          size: 22,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HeaderIconBtn extends StatelessWidget {
-  const _HeaderIconBtn({super.key, required this.icon, required this.onTap});
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(4),
         ),
-        child: Icon(icon, color: Colors.white, size: 20),
       ),
     );
   }
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-//  STATUS CARD
+//  STATUS HERO
 // ═══════════════════════════════════════════════════════════════════════
 
-class _StatusCard extends StatelessWidget {
-  const _StatusCard({required this.status, required this.isLoading});
+/// «على رأس العمل · 3 ساعات و42 دقيقة». Reads the same state as the
+/// navbar's raised button, so the two never disagree.
+class _AttendanceHero extends ConsumerStatefulWidget {
+  const _AttendanceHero({required this.status, required this.isLoading});
 
   final AttendanceType? status;
   final bool isLoading;
 
   @override
-  Widget build(BuildContext context) {
-    final (label, subtitle, icon, color) = switch (status) {
-      AttendanceType.checkIn => (
-          'أنت الآن في العمل',
-          'آخر تسجيل: حضور',
-          Icons.work_outline_rounded,
-          AppColors.approved,
-        ),
-      AttendanceType.checkOut => (
-          'أنت الآن خارج العمل',
-          'آخر تسجيل: انصراف',
-          Icons.home_outlined,
-          AppColors.text2,
-        ),
-      null => (
-          'لم تُسجّل أي حضور بعد',
-          'ابدأ يومك بتسجيل الحضور',
-          Icons.schedule_outlined,
-          AppColors.pending,
-        ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppColors.r2xl),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: color, size: 26),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: AppTheme.title()),
-                const SizedBox(height: 2),
-                Text(subtitle, style: AppTheme.bodyS(color: AppColors.text2)),
-              ],
-            ),
-          ),
-          if (isLoading)
-            const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: AppColors.primary,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  ConsumerState<_AttendanceHero> createState() => _AttendanceHeroState();
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-//  CHECK-IN / CHECK-OUT BUTTON
-// ═══════════════════════════════════════════════════════════════════════
+class _AttendanceHeroState extends ConsumerState<_AttendanceHero> {
+  Timer? _tick;
 
-class _CheckInOutButton extends StatelessWidget {
-  const _CheckInOutButton({
-    required this.nextType,
-    required this.isCapturing,
-    required this.onTap,
-    this.disabledReason,
-  });
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
 
-  final AttendanceType nextType;
-  final bool isCapturing;
-  final VoidCallback onTap;
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
-  /// When non-null, the action is pre-blocked client-side: the button is
-  /// disabled and this Arabic reason is shown in place of the hint.
-  final String? disabledReason;
+  static String _duration(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes % 60;
+    String hours() => switch (h) {
+          1 => 'ساعة',
+          2 => 'ساعتان',
+          <= 10 => '$h ساعات',
+          _ => '$h ساعة',
+        };
+    String minutes() => switch (m) {
+          1 => 'دقيقة',
+          2 => 'دقيقتان',
+          <= 10 => '$m دقائق',
+          _ => '$m دقيقة',
+        };
+    if (h == 0) return m == 0 ? 'بدأت للتو' : minutes();
+    if (m == 0) return hours();
+    return '${hours()} و${minutes()}';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isCheckIn = nextType == AttendanceType.checkIn;
-    final label = isCheckIn ? 'تسجيل حضور' : 'تسجيل انصراف';
-    final isBlocked = disabledReason != null;
+    final nav = ref.watch(attendanceNavStateProvider);
+    final now = DateTime.now();
+    final hm = DateFormat('HH:mm', 'en');
+    final checkedIn = nav.checkedInAt?.toLocal();
+    final shift = nav.shiftDuration;
 
-    return Opacity(
-      opacity: isBlocked ? 0.55 : 1,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(AppColors.r3xl),
-        child: InkWell(
-          onTap: (isCapturing || isBlocked) ? null : onTap,
-          borderRadius: BorderRadius.circular(AppColors.r3xl),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 28),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-                colors: [AppColors.primary, AppColors.primaryGrad],
-              ),
-              borderRadius: BorderRadius.circular(AppColors.r3xl),
-              boxShadow: AppColors.shGold,
-            ),
-            child: isCapturing
-                ? const Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 28,
-                        height: 28,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: AppColors.accentOnDark,
-                        ),
-                      ),
-                      SizedBox(height: 14),
-                      Text(
-                        'جارٍ تحديد الموقع والتقاط الصورة…',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          isCheckIn
-                              ? Icons.fingerprint_rounded
-                              : Icons.exit_to_app_rounded,
-                          color: AppColors.accentOnDark,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        label,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        disabledReason ??
-                            'يلتقط موقعك وصورة شخصية ويسجلهما تلقائيًا',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.72),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
+    final (String eyebrow, String title, String? subtitle) = switch (nav.phase) {
+      AttendanceNavPhase.atWork => (
+          'على رأس العمل',
+          _duration(nav.elapsedAt(now)),
+          [
+            if (checkedIn != null) 'حضور ${hm.format(checkedIn)}',
+            if (checkedIn != null && shift != null)
+              'الانصراف المتوقع ${hm.format(checkedIn.add(shift))}',
+          ].join(' · '),
         ),
-      ),
+      AttendanceNavPhase.dayComplete => (
+          'أكملت يومك',
+          'سُجّل الحضور والانصراف',
+          'يمكنك مراجعة اليوم في سجل الدوام',
+        ),
+      AttendanceNavPhase.savedOffline => (
+          'محفوظ على الجهاز',
+          'بانتظار المزامنة',
+          'سيُرفع التسجيل تلقائياً عند عودة الاتصال',
+        ),
+      AttendanceNavPhase.onLeave => (
+          'إجازة معتمدة',
+          'أنت في إجازة اليوم',
+          null,
+        ),
+      AttendanceNavPhase.beforeCheckIn => (
+          'لم تسجّل حضورك بعد',
+          'ابدأ يومك',
+          'سجّل حضورك عند وصولك إلى موقع العمل',
+        ),
+      _ => switch (widget.status) {
+          AttendanceType.checkIn => ('على رأس العمل', 'أنت الآن في العمل', null),
+          AttendanceType.checkOut => ('خارج العمل', 'آخر تسجيل: انصراف', null),
+          null => (
+              widget.isLoading ? 'جارٍ التحميل' : 'لم تسجّل حضورك بعد',
+              'ابدأ يومك',
+              null,
+            ),
+        },
+    };
+
+    return SunaaHeroMini(
+      key: const Key('attendance-hero'),
+      eyebrow: eyebrow,
+      title: title,
+      subtitle: (subtitle == null || subtitle.isEmpty) ? null : subtitle,
     );
   }
 }
@@ -683,57 +348,100 @@ class _CheckInOutButton extends StatelessWidget {
 /// and that a check-in is now live (server time, needs a connection) rather
 /// than queued.
 class _LiveAttendanceNote extends StatelessWidget {
-  const _LiveAttendanceNote({required this.workLocationName});
+  const _LiveAttendanceNote({
+    required this.workLocationName,
+    required this.onlineOnly,
+  });
   final String? workLocationName;
+  final bool onlineOnly;
 
   @override
   Widget build(BuildContext context) {
-    final place = workLocationName;
-    return Container(
+    return SunaaCard(
       key: const Key('live-attendance-note'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Icon(Icons.place_outlined, size: 20, color: AppColors.primary),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (place != null)
-                  Text('مكان عملك: $place', style: AppTheme.title()),
-                const SizedBox(height: 2),
-                Text(
-                  'يُسجَّل الحضور بوقت الخادم مع موقعك لحظة التسجيل فقط، '
-                  'ويتطلب اتصالاً بالإنترنت.',
-                  style: AppTheme.body(color: AppColors.text2),
-                ),
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    key: const Key('my-justifications-link'),
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    onPressed: () => context.push('/attendance/justifications'),
-                    icon: const Icon(Icons.fact_check_outlined, size: 18),
-                    label: const Text('تبريراتي'),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(height: 92, child: CustomPaint(painter: _MapPainter())),
+          SunaaRow(
+            title: workLocationName ?? 'موقع العمل المعتمد',
+            subtitle: onlineOnly
+                ? 'يُسجَّل الحضور بوقت الخادم مع موقعك لحظة التسجيل فقط، '
+                    'ويتطلب اتصالاً بالإنترنت.'
+                : 'يُتحقّق من موقعك لحظة التسجيل.',
+            leading: const SunaaRowIcon(Icons.apartment_rounded),
           ),
         ],
       ),
     );
   }
+}
+
+/// A quiet site-plan backdrop: grid, a road and the work-site radius. It
+/// shows no live position — the app only reads the location at capture.
+class _MapPainter extends CustomPainter {
+  const _MapPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.pick(const Color(0xFFE9EFE6), const Color(0xFF1F2926)));
+    final grid = Paint()
+      ..color = AppColors.pick(const Color(0xFFD5DFD2), const Color(0xFF2C3833))
+      ..strokeWidth = 1;
+    for (var x = 0.0; x < size.width; x += 24) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), grid);
+    }
+    for (var y = 0.0; y < size.height; y += 24) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    final road = Paint()
+      ..color = AppColors.pick(const Color(0xBFFFFFFF), const Color(0xFF33403A))
+      ..strokeWidth = 14;
+    canvas.drawLine(Offset(size.width * 0.38, size.height),
+        Offset(size.width * 0.52, 0), road);
+    canvas.drawLine(Offset(size.width * 0.2, 0),
+        Offset(size.width * 0.8, size.height), road..strokeWidth = 9);
+    final c = Offset(size.width / 2, size.height / 2);
+    canvas.drawCircle(c, 38, Paint()..color = AppColors.pick(const Color(0x22154836), const Color(0x33AFD6B4)));
+    final dash = Paint()
+      ..color = AppColors.pick(const Color(0xFF5E7B66), const Color(0xFF8FB39A))
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    const n = 28;
+    for (var i = 0; i < n; i += 2) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: 38),
+          i * 2 * math.pi / n, 2 * math.pi / n, false, dash);
+    }
+    _paintPin(canvas, c);
+  }
+
+  /// The design's map pin: an outlined `location_on` glyph centred on the
+  /// work-site circle. Decorative — not the employee's position.
+  static void _paintPin(Canvas canvas, Offset centre) {
+    const icon = Icons.location_on_outlined;
+    const size = 22.0;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          inherit: false,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+          fontSize: size,
+          height: 1,
+          color: AppColors.primary,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(
+      canvas,
+      Offset(centre.dx - tp.width / 2, centre.dy - tp.height / 2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _PendingBanner extends ConsumerWidget {
@@ -761,7 +469,7 @@ class _PendingBanner extends ConsumerWidget {
             ),
             TextButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text(
+              child: Text(
                 'حذف',
                 style: TextStyle(color: AppColors.rejected),
               ),
@@ -785,7 +493,7 @@ class _PendingBanner extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          const Icon(
+          Icon(
             Icons.cloud_upload_outlined,
             color: AppColors.pendingText,
             size: 18,
@@ -926,7 +634,7 @@ class _TodayRecordTile extends ConsumerWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.gpp_bad_outlined,
                     color: AppColors.rejected,
                     size: 18,
@@ -971,7 +679,7 @@ class _TodayRecordTile extends ConsumerWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.error_outline_rounded,
                     color: AppColors.rejected,
                     size: 18,
@@ -988,8 +696,8 @@ class _TodayRecordTile extends ConsumerWidget {
                       onTap: () => ref
                           .read(attendanceQueueProvider.notifier)
                           .dismiss(record.localId!),
-                      child: const Padding(
-                        padding: EdgeInsets.only(right: 4, left: 2),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 4, left: 2),
                         child: Icon(
                           Icons.close_rounded,
                           color: AppColors.rejectedText,
@@ -1026,7 +734,7 @@ class _RejectedChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.gpp_bad_outlined,
             color: AppColors.rejected,
             size: 14,
@@ -1059,7 +767,7 @@ class _IncompleteDayChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(
+          Icon(
             Icons.report_gmailerrorred_outlined,
             color: AppColors.pendingText,
             size: 14,
@@ -1094,7 +802,7 @@ class _TodayEmptyState extends StatelessWidget {
               color: AppColors.surface2,
               borderRadius: BorderRadius.circular(4),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.event_note_outlined,
               color: AppColors.text3,
               size: 26,
@@ -1140,12 +848,12 @@ class _ApprovedLeaveBanner extends ConsumerWidget {
             Container(
               width: 42,
               height: 42,
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.approved,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.beach_access_rounded,
-                  color: Colors.white, size: 22),
+              child: Icon(Icons.beach_access_rounded,
+                  color: AppColors.onSolid, size: 22),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1212,7 +920,7 @@ class _LeaveActions extends StatelessWidget {
             onPressed: onRequest,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.onPrimary,
               minimumSize: const Size.fromHeight(46),
             ),
             icon: const Icon(Icons.add, size: 18),
@@ -1225,7 +933,7 @@ class _LeaveActions extends StatelessWidget {
             onPressed: onApprovals,
             style: OutlinedButton.styleFrom(
               foregroundColor: AppColors.primary,
-              side: const BorderSide(color: AppColors.primary, width: 1.5),
+              side: BorderSide(color: AppColors.primary, width: 1.5),
               minimumSize: const Size.fromHeight(46),
             ),
             icon: const Icon(Icons.fact_check_outlined, size: 18),

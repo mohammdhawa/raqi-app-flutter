@@ -32,7 +32,7 @@ class UpdateAvailableBanner extends ConsumerWidget {
         padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 4, 6),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.system_update_alt_rounded,
               size: 20,
               color: AppColors.accent,
@@ -41,7 +41,7 @@ class UpdateAvailableBanner extends ConsumerWidget {
             Expanded(
               child: Text(
                 'إصدار جديد متاح (${release.latestVersion})',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w600,
                   color: AppColors.text,
                 ),
@@ -55,7 +55,7 @@ class UpdateAvailableBanner extends ConsumerWidget {
             IconButton(
               tooltip: 'لاحقاً',
               visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.close, size: 18, color: AppColors.text3),
+              icon: Icon(Icons.close, size: 18, color: AppColors.text3),
               onPressed: () =>
                   ref.read(updateBannerDismissedProvider.notifier).state = true,
             ),

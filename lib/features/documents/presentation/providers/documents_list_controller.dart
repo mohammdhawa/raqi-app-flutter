@@ -184,10 +184,9 @@ class DocumentsListController extends StateNotifier<DocumentsListState> {
 }
 
 /// Family of controllers — one per list type (inbox / sent).
-final documentsListProvider = StateNotifierProvider.autoDispose.family<
-    DocumentsListController,
-    DocumentsListState,
-    DocumentListType>((ref, type) {
+final documentsListProvider = StateNotifierProvider.autoDispose
+    .family<DocumentsListController, DocumentsListState, DocumentListType>(
+        (ref, type) {
   return DocumentsListController(
     ref.watch(documentsRepositoryProvider),
     type,
