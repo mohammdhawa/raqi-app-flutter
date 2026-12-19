@@ -69,20 +69,14 @@ class ApproverPickerSheet<T> extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      barrierColor: AppColors.barrier,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.92,
+        maxHeight: MediaQuery.of(context).size.height * 0.88,
       ),
       builder: (_) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x33000000),
-              blurRadius: 40,
-              offset: Offset(0, -10),
-            ),
-          ],
+        decoration: BoxDecoration(
+          color: AppColors.bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
         ),
         clipBehavior: Clip.antiAlias,
         child: ApproverPickerSheet<T>(
@@ -203,343 +197,346 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.of(context).padding.bottom;
+    final keyboard = MediaQuery.of(context).viewInsets.bottom;
 
-    return Column(
-      children: [
-        const SizedBox(height: 8),
-        Center(
-          child: Container(
-            width: 44,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.borderStrong,
-              borderRadius: BorderRadius.circular(2),
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 32,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppColors.pick(const Color(0xFFC9D2C7), const Color(0xFF55635B)),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: const Icon(Icons.close,
-                      size: 18, color: AppColors.text2),
-                ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 16, 19, 0),
+            child: Text(
+              'اختيار المعتمدين',
+              style: TextStyle(
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+                height: 1.25,
               ),
-              const Spacer(),
-              const Text(
-                'اختيار المعتمدين',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: Container(
-            height: 44,
-            decoration: BoxDecoration(
-              color: AppColors.surface2,
-              borderRadius: BorderRadius.circular(4),
             ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 4, 19, 12),
+            child: Text(
+              'حدّد الأشخاص المشاركين في مسار الاعتماد.',
+              style: TextStyle(fontSize: 12, color: AppColors.text2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 19),
             child: TextField(
+              key: const ValueKey('approver-search'),
               controller: _searchController,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(fontSize: 13, color: AppColors.text),
-              decoration: const InputDecoration(
-                hintText: 'بحث عن مستخدم...',
-                hintStyle: TextStyle(fontSize: 13, color: AppColors.text3),
-                prefixIcon:
-                    Icon(Icons.search, size: 20, color: AppColors.text3),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding:
-                    EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              style: TextStyle(fontSize: 13, color: AppColors.text),
+              decoration: InputDecoration(
+                hintText: 'ابحث بالاسم أو القسم',
+                prefixIcon: const Icon(Icons.search_rounded, size: 21),
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide(color: AppColors.border),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide:
+                      BorderSide(color: AppColors.primary, width: 1.5),
+                ),
               ),
             ),
           ),
-        ),
-        Expanded(child: _buildBody()),
-        Container(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomPad),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_atLimit)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'بلغت الحد الأقصى (${widget.maxSelection} معتمدين). '
-                    'ألغِ اختيار أحدهم لإضافة غيره.',
-                    style: const TextStyle(
-                      fontSize: 11,
-                      color: AppColors.pendingText,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              Row(
+          if (_selected.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(19, 10, 19, 0),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      key: const Key('confirm-approver-selection'),
-                      onPressed: _selected.isEmpty
-                          ? null
-                          : () => Navigator.pop(context, _selected),
-                      style: ElevatedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        backgroundColor: AppColors.primary,
-                        disabledBackgroundColor:
-                            AppColors.primary.withValues(alpha: 0.4),
-                        foregroundColor: Colors.white,
-                        disabledForegroundColor:
-                            Colors.white.withValues(alpha: 0.7),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppColors.rLg),
+                  for (final s in _selected)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: () => _toggle(s),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 11, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: AppColors.pick(const Color(0xFFE5EFE4), const Color(0xFF2A4033)),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: AppColors.pick(const Color(0xFFADC6AD), const Color(0xFF4F7A5C))),
                         ),
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                      ),
-                      child: const Text(
-                        'تأكيد الاختيار',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  if (_selected.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: AppColors.accentTint,
-                        borderRadius: BorderRadius.circular(AppColors.rSm),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'مختار',
-                            style: TextStyle(
-                              fontSize: 8,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.pendingText,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 18,
-                            height: 18,
-                            decoration: const BoxDecoration(
-                              color: AppColors.accent,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Text(
-                              '${_selected.length}',
-                              style: const TextStyle(
-                                fontSize: 10,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              widget.nameOf(s),
+                              style: TextStyle(
+                                fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: AppColors.primary,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 5),
+                            Icon(Icons.close_rounded,
+                                size: 13, color: AppColors.primary),
+                          ],
+                        ),
                       ),
                     ),
                 ],
               ),
-            ],
+            ),
+          const SizedBox(height: 12),
+          Flexible(child: _buildBody()),
+          Padding(
+            padding: EdgeInsets.fromLTRB(19, 12, 19, 14 + bottomPad),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_atLimit)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'بلغت الحد الأقصى (${widget.maxSelection} معتمدين). '
+                      'ألغِ اختيار أحدهم لإضافة غيره.',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.pendingText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                SizedBox(
+                  height: 47,
+                  child: ElevatedButton(
+                    key: const Key('confirm-approver-selection'),
+                    onPressed: _selected.isEmpty
+                        ? null
+                        : () => Navigator.pop(context, _selected),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      disabledBackgroundColor:
+                          AppColors.primary.withValues(alpha: 0.4),
+                      foregroundColor: AppColors.onPrimary,
+                      disabledForegroundColor:
+                          AppColors.onPrimary.withValues(alpha: 0.75),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Text(
+                          'تأكيد الاختيار',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        if (_selected.isNotEmpty)
+                          Text(
+                            ' · ${_selected.length}',
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w700),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
   Widget _buildBody() {
     if (_isLoading) {
-      return const Center(
-        child: SizedBox(
-          width: 32,
-          height: 32,
-          child: CircularProgressIndicator(
-            strokeWidth: 3,
-            color: AppColors.primary,
-          ),
+      return Padding(
+        padding: const EdgeInsets.all(32),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
         ),
       );
     }
 
     if (_error != null) {
       if (_error!.code == ApiErrorCode.forbidden) {
-        return const Padding(
-          padding: EdgeInsets.all(24),
-          child: Center(
-            child: Text(
-              'لا تملك صلاحية عرض قائمة المستخدمين.\n'
-              'تواصل مع المسؤول لإضافة نقطة وصول لقائمة المعتمدين.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.text2, fontSize: 13),
-            ),
+        return Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'لا تملك صلاحية عرض قائمة المستخدمين.\n'
+            'تواصل مع المسؤول لإضافة نقطة وصول لقائمة المعتمدين.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.text2, fontSize: 13),
           ),
         );
       }
       return Padding(
         padding: const EdgeInsets.all(24),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                arabicMessageFor(_error!.code, fallback: _error!.message),
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.text2, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _load,
-                icon: const Icon(Icons.refresh),
-                label: const Text('إعادة المحاولة'),
-              ),
-            ],
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              arabicMessageFor(_error!.code, fallback: _error!.message),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.text2, fontSize: 13),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
         ),
       );
     }
 
     if (_filteredResults.isEmpty) {
-      return Center(
+      return Padding(
+        padding: const EdgeInsets.all(24),
         child: Text(
           _allResults.isEmpty
               ? 'لا يوجد معتمدون متاحون.'
               : 'لا توجد نتائج مطابقة للبحث.',
-          style: const TextStyle(color: AppColors.text2, fontSize: 13),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.text2, fontSize: 13),
         ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      itemCount: _filteredResults.length,
-      itemBuilder: (_, i) {
-        final approver = _filteredResults[i];
-        final id = widget.idOf(approver);
-        final isSelected = _selected.any((s) => widget.idOf(s) == id);
-        return _buildRow(approver, isSelected);
-      },
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 19),
+      child: Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: ListView.separated(
+          shrinkWrap: true,
+          padding: EdgeInsets.zero,
+          itemCount: _filteredResults.length,
+          separatorBuilder: (_, __) =>
+              Divider(height: 1, color: AppColors.border),
+          itemBuilder: (_, i) {
+            final approver = _filteredResults[i];
+            final id = widget.idOf(approver);
+            final isSelected = _selected.any((s) => widget.idOf(s) == id);
+            return _buildRow(approver, isSelected);
+          },
+        ),
+      ),
     );
   }
+
+  static List<(Color, Color)> get _tints => [
+        (AppColors.sage, AppColors.pick(AppColors.primary, AppColors.sageText)),
+        (AppColors.skyBg, AppColors.skyText),
+        (AppColors.lavBg, AppColors.lavText),
+        (AppColors.accentSoft, AppColors.accentText),
+      ];
 
   Widget _buildRow(T approver, bool isSelected) {
     final department = widget.departmentOf?.call(approver);
     final section = widget.sectionOf?.call(approver);
+    final placement = [
+      if (section != null && section.isNotEmpty) section,
+      if (department != null && department.isNotEmpty) department,
+    ].join(' · ');
     // Nothing more can be added at the limit, so an unpicked row says so by
     // dimming rather than by accepting a tap that does nothing.
     final blocked = !isSelected && _atLimit;
+    final name = widget.nameOf(approver);
+    final tint =
+        _tints[name.runes.fold<int>(0, (a, r) => a + r) % _tints.length];
 
     return Opacity(
       opacity: blocked ? 0.45 : 1,
-      child: GestureDetector(
+      child: InkWell(
+        key: ValueKey('approver-option-${widget.idOf(approver)}'),
         onTap: blocked ? null : () => _toggle(approver),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 2),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0x0D1D5446) : Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primary : Colors.white,
-                  borderRadius: BorderRadius.circular(2),
-                  border: Border.all(
-                    color:
-                        isSelected ? AppColors.primary : AppColors.borderStrong,
-                    width: 1.5,
-                  ),
-                ),
-                child: isSelected
-                    ? const Icon(Icons.check, size: 14, color: Colors.white)
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      widget.nameOf(approver),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 37,
+                  height: 37,
+                  decoration:
+                      BoxDecoration(color: tint.$1, shape: BoxShape.circle),
+                  alignment: Alignment.center,
+                  child: Text(
+                    _initials(name),
+                    textScaler: TextScaler.noScaling,
+                    style: TextStyle(
+                      color: tint.$2,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13,
                     ),
-                    if (department != null && department.isNotEmpty)
-                      Text(
-                        'الادارة: $department',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.text2),
-                      ),
-                    if (section != null && section.isNotEmpty)
-                      Text(
-                        'القسم: $section',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 11, color: AppColors.text2),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _initials(widget.nameOf(approver)),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      if (placement.isNotEmpty)
+                        Text(
+                          placement,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 11, color: AppColors.text2),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                isSelected
+                    ? Icon(Icons.check_rounded,
+                        size: 20, color: AppColors.primary)
+                    : Container(
+                        width: 18,
+                        height: 18,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: AppColors.pick(const Color(0xFF34443B), const Color(0xFFB1BFB5)), width: 1.5),
+                        ),
+                      ),
+              ],
+            ),
           ),
         ),
       ),
@@ -553,6 +550,6 @@ class _ApproverPickerSheetState<T> extends State<ApproverPickerSheet<T>> {
         name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.isEmpty) return '؟';
     if (parts.length == 1) return parts.first.characters.first;
-    return '${parts.first.characters.first}${parts.last.characters.first}';
+    return '${parts.first.characters.first} ${parts.last.characters.first}';
   }
 }

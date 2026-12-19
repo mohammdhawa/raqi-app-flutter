@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'core/providers/app_info_provider.dart';
 import 'core/router/app_router.dart';
+import 'core/services/app_shortcuts.dart';
 import 'core/services/push_notification_service.dart';
+import 'core/theme/app_colors.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_preference.dart';
 import 'core/utils/payload_ids.dart';
 import 'features/app_update/presentation/app_update_providers.dart';
 import 'features/attendance/presentation/providers/attendance_capture_recovery.dart';
@@ -34,6 +38,8 @@ void main() async {
   // Read the version from the platform build (derived from pubspec.yaml) so the
   // splash/login/about captions stay in sync with a single source of truth.
   final packageInfo = await PackageInfo.fromPlatform();
+  // Read before the first frame so the app opens in the right palette.
+  final themePreference = await ThemePreferenceStore.read();
 
   runApp(
     ProviderScope(
@@ -41,6 +47,7 @@ void main() async {
         appVersionProvider.overrideWithValue(packageInfo.version),
         appBuildNumberProvider
             .overrideWithValue(int.tryParse(packageInfo.buildNumber)),
+        initialThemePreferenceProvider.overrideWithValue(themePreference),
       ],
       child: const DocApprovalApp(),
     ),
@@ -60,9 +67,80 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _applyPalette(rebuild: false);
+    ref.listenManual(themePreferenceProvider, (_, __) => _applyPalette());
     _setupNotifications();
     _setupAttendanceSync();
+    _setupShortcuts();
   }
+
+  final _shortcuts = AppShortcuts();
+
+  /// App-icon shortcuts: listed for the signed-in user's capabilities,
+  /// cleared on sign-out. A shortcut used before the session is restored (a
+  /// cold start, or a sign-in screen) opens once the user is in.
+  void _setupShortcuts() {
+    unawaited(_shortcuts.initialize(_openShortcut));
+    ref.listenManual(
+      currentUserProvider,
+      (_, user) => unawaited(_shortcuts.show(shortcutsFor(user))),
+      fireImmediately: true,
+    );
+  }
+
+  void _openShortcut(AppShortcut shortcut) {
+    final router = ref.read(routerProvider);
+    final delegate = router.routerDelegate;
+    bool ready() {
+      final path = delegate.currentConfiguration.uri.path;
+      return ref.read(authControllerProvider) is AuthAuthenticated &&
+          path != '/splash' &&
+          path != '/login' &&
+          path != '/update-required';
+    }
+
+    void open() {
+      // Gated like the screens themselves: a shortcut left over from another
+      // account must not open what this one cannot use.
+      final user = ref.read(currentUserProvider);
+      if (!shortcutsFor(user).any((s) => s.type == shortcut.type)) return;
+      if (shortcut.isTab) {
+        router.go(shortcut.route);
+      } else {
+        router.go('/');
+        router.push(shortcut.route);
+      }
+    }
+
+    if (ready()) {
+      open();
+      return;
+    }
+    late final VoidCallback listener;
+    listener = () {
+      if (!ready()) return;
+      delegate.removeListener(listener);
+      open();
+    };
+    delegate.addListener(listener);
+  }
+
+  /// Makes the palette for the saved preference and the phone's brightness
+  /// the active one. On a change the whole tree rebuilds: most widgets read
+  /// the colour tokens directly rather than through the theme.
+  void _applyPalette({bool rebuild = true}) {
+    final platform =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final palette = ref.read(themePreferenceProvider).paletteFor(platform);
+    if (identical(palette, AppColors.palette)) return;
+    AppColors.palette = palette;
+    if (!rebuild || !mounted) return;
+    setState(() {});
+    rebuildAllForPaletteChange();
+  }
+
+  @override
+  void didChangePlatformBrightness() => _applyPalette();
 
   @override
   void dispose() {
@@ -241,9 +319,10 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
     }
 
     // A justification's confirmation or HR's decision opens «تبريراتي».
-    if (data['type'] case 'attendance_justification_submitted' ||
-        'attendance_justification_approved' ||
-        'attendance_justification_rejected') {
+    if (data['type']
+        case 'attendance_justification_submitted' ||
+            'attendance_justification_approved' ||
+            'attendance_justification_rejected') {
       router.push('/attendance/justifications');
       return;
     }
@@ -289,7 +368,7 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
     return MaterialApp.router(
       title: 'SUNAA',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
+      theme: AppTheme.forPalette(AppColors.palette),
       routerConfig: router,
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
@@ -299,9 +378,14 @@ class _DocApprovalAppState extends ConsumerState<DocApprovalApp>
         GlobalCupertinoLocalizations.delegate,
       ],
       builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AppColors.isDark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          child: Directionality(
+            textDirection: TextDirection.rtl,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
     );

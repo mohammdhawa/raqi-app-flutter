@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 import '../../data/documents_repository.dart';
 import '../../domain/document_template.dart';
 import 'generated_document_form_screen.dart';
@@ -131,351 +132,140 @@ class _TemplatePickerScreenState extends ConsumerState<TemplatePickerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          _buildAppBar(context),
-          _buildSearchBar(),
-          Expanded(child: _buildBody()),
-        ],
-      ),
-    );
-  }
-
-  // ── AppBar ─────────────────────────────────────────────────────────
-
-  Widget _buildAppBar(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    return Container(
-      padding: EdgeInsets.only(top: topPadding),
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Stack(
-        children: [
-          Positioned(
-            bottom: -20,
-            right: -20,
-            child: Container(
-              width: 90,
-              height: 90,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [Color(0x2E857245), Colors.transparent],
-                ),
+    return SunaaPushedPage(
+      context: 'إنشاء من قالب',
+      title: 'اختر قالب المستند',
+      subtitle: 'اختر النموذج الذي تريد تعبئته.',
+      controller: _scrollController,
+      slivers: [
+        SunaaSliverPad(
+          sliver: SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: SunaaSearchField(
+                fieldKey: const ValueKey('templates-search'),
+                hint: 'ابحث عن قالب...',
+                controller: _searchController,
+                onChanged: _onSearchChanged,
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Row(
-              children: [
-                const Spacer(),
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'اختر قالب المستند',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'ابدأ بتحديد نوع المستند المطلوب',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.78),
-                      ),
-                    ),
-                  ],
-                ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => context.pop(),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: const Icon(
-                      Icons.chevron_right,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                  ),
-                ),
-              ],
+        ),
+        ..._bodySlivers(),
+      ],
+    );
+  }
+
+  List<Widget> _bodySlivers() {
+    if (_isLoading) {
+      return [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 60),
+            child: Center(
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           ),
-        ],
-      ),
-    );
-  }
-
-  // ── Search bar ─────────────────────────────────────────────────────
-
-  Widget _buildSearchBar() {
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Container(
-        height: 44,
-        decoration: BoxDecoration(
-          color: AppColors.surface2,
-          borderRadius: BorderRadius.circular(4),
         ),
-        child: TextField(
-          controller: _searchController,
-          onChanged: _onSearchChanged,
-          textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 13, color: AppColors.text),
-          decoration: InputDecoration(
-            hintText: 'ابحث عن قالب...',
-            hintStyle: const TextStyle(fontSize: 13, color: AppColors.text3),
-            prefixIcon:
-                const Icon(Icons.search, size: 20, color: AppColors.text3),
-            suffixIcon: _searchQuery.isNotEmpty
-                ? GestureDetector(
-                    onTap: () {
-                      _searchController.clear();
-                      _onSearchChanged('');
-                    },
-                    child: const Icon(
-                      Icons.close,
-                      size: 18,
-                      color: AppColors.text3,
-                    ),
-                  )
-                : null,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Body ───────────────────────────────────────────────────────────
-
-  Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      ];
     }
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_outlined,
-                  size: 48, color: AppColors.text3),
-              const SizedBox(height: 12),
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: AppColors.text2, fontSize: 14),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.only(top: 36),
+          sliver: SliverToBoxAdapter(
+            child: SunaaCentreState(
+              icon: Icons.cloud_off_outlined,
+              title: 'تعذّر التحميل',
+              message: _error!,
+              tint: SunaaTint.rose,
+              action: SunaaButton.outline(
+                label: 'إعادة المحاولة',
+                icon: Icons.refresh,
                 onPressed: () => _loadTemplates(reset: true),
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('إعادة المحاولة'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: const BorderSide(color: AppColors.primary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                ),
               ),
-            ],
+            ),
           ),
         ),
-      );
+      ];
     }
     if (_templates.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
+      return [
+        SliverPadding(
+          padding: const EdgeInsets.only(top: 36),
+          sliver: SliverToBoxAdapter(
+            child: SunaaCentreState(
+              icon: Icons.description_outlined,
+              title:
+                  _searchQuery.isNotEmpty ? 'لا توجد نتائج' : 'لا توجد قوالب',
+              message: _searchQuery.isNotEmpty
+                  ? 'لا توجد نتائج لـ "$_searchQuery"'
+                  : 'لا توجد قوالب متاحة حالياً، أو أن إنشاء المستندات من '
+                      'القوالب متوقف مؤقتاً.\nيمكنك إنشاء مستند برفع ملف.',
+              tint: SunaaTint.sage,
+              compact: true,
+            ),
+          ),
+        ),
+      ];
+    }
+    return [
+      SunaaSliverPad(
+        sliver: SliverToBoxAdapter(
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(
-                _searchQuery.isNotEmpty
-                    ? Icons.search_off_outlined
-                    : Icons.description_outlined,
-                size: 48,
-                color: AppColors.text3,
+              const SunaaSubhead('القوالب المتاحة', top: 20),
+              SunaaCardList(
+                children: [
+                  for (final t in _templates)
+                    _TemplateRow(
+                      key: ValueKey('template-${t.id}'),
+                      template: t,
+                      onTap: () => _onTemplateTap(t),
+                    ),
+                ],
               ),
-              const SizedBox(height: 12),
-              // An empty list is NOT necessarily "no templates exist". With
-              // `generation_enabled` off the backend serves an empty template
-              // listing on purpose, so the feature being unavailable and the
-              // department having no templates look identical from here —
-              // say both rather than implying someone forgot to add one.
-              Text(
-                _searchQuery.isNotEmpty
-                    ? 'لا توجد نتائج لـ "$_searchQuery"'
-                    : 'لا توجد قوالب متاحة حالياً، أو أن إنشاء المستندات من '
-                        'القوالب متوقف مؤقتاً.\nيمكنك إنشاء مستند برفع ملف.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: AppColors.text2,
-                  fontSize: 14,
-                  height: 1.6,
+              if (_isLoadingMore)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: CircularProgressIndicator(color: AppColors.primary),
+                  ),
                 ),
-              ),
             ],
           ),
         ),
-      );
-    }
-    return RefreshIndicator(
-      color: AppColors.primary,
-      onRefresh: () => _loadTemplates(reset: true),
-      child: ListView.builder(
-        controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-        itemCount: _templates.length + (_isLoadingMore ? 1 : 0),
-        itemBuilder: (context, index) {
-          if (index == _templates.length) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 16),
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
-          return _TemplateCard(
-            template: _templates[index],
-            onTap: () => _onTemplateTap(_templates[index]),
-          );
-        },
       ),
-    );
+    ];
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════
-//  TEMPLATE CARD
-// ═══════════════════════════════════════════════════════════════════════
-
-class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({required this.template, required this.onTap});
+class _TemplateRow extends StatelessWidget {
+  const _TemplateRow({required this.template, required this.onTap, super.key});
   final DocumentTemplate template;
   final VoidCallback onTap;
 
-  IconData get _icon => switch (template.type) {
-        'purchase_request' => Icons.shopping_cart_outlined,
-        'leave_request' => Icons.beach_access_outlined,
-        'internal_memo' => Icons.mail_outlined,
-        _ => Icons.description_outlined,
+  (IconData, SunaaTint) get _look => switch (template.type) {
+        'purchase_request' => (Icons.receipt_long_outlined, SunaaTint.sage),
+        'leave_request' => (Icons.event_outlined, SunaaTint.wheat),
+        'internal_memo' => (Icons.mail_outline_rounded, SunaaTint.sky),
+        _ => (Icons.description_outlined, SunaaTint.sky),
       };
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(AppColors.rLg),
-            border: Border.all(color: AppColors.border, width: 1),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x0A0E1613),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              // Icon
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Icon(_icon, size: 22, color: AppColors.primary),
-              ),
-              const SizedBox(width: 14),
-              // Info
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      template.name,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    if (template.description != null &&
-                        template.description!.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        template.description!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppColors.text2,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(Icons.widgets_outlined,
-                            size: 12, color: AppColors.text3),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${template.fieldsSchema.length} حقل',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: AppColors.text3,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              // Arrow
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Icon(
-                  Icons.chevron_left,
-                  color: AppColors.text3,
-                  size: 20,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final (icon, tint) = _look;
+    final desc = template.description;
+    return SunaaRow(
+      title: template.name,
+      subtitle: desc != null && desc.isNotEmpty
+          ? desc
+          : '${template.fieldsSchema.length} حقل',
+      leading: SunaaRowIcon(icon, tint: tint),
+      trailing: const SunaaChevron(),
+      onTap: onTap,
+      minHeight: 60,
     );
   }
 }

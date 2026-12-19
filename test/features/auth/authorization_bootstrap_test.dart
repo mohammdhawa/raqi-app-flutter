@@ -4,7 +4,8 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:doc_approval/core/errors/api_failure.dart';
 import 'package:doc_approval/core/network/api_client.dart';
-import 'package:doc_approval/core/router/app_router.dart';
+import 'package:doc_approval/features/requests/presentation/pending_decisions_provider.dart';
+import 'package:doc_approval/features/today/today_screen.dart';
 import 'package:doc_approval/core/storage/token_storage.dart';
 import 'package:doc_approval/features/attendance/presentation/screens/attendance_screen.dart';
 import 'package:doc_approval/features/auth/data/auth_repository.dart';
@@ -12,7 +13,6 @@ import 'package:doc_approval/features/auth/domain/user.dart';
 import 'package:doc_approval/features/auth/presentation/providers/auth_controller.dart';
 import 'package:doc_approval/features/auth/presentation/widgets/session_staleness_notice.dart';
 import 'package:doc_approval/features/documents/domain/document.dart';
-import 'package:doc_approval/features/documents/presentation/screens/documents_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -272,8 +272,11 @@ void main() {
     expect(step.role, isNull);
     expect(step.isManager, isFalse);
     expect(step.isChief, isFalse);
-    expect(homeScreenForUser(user), isA<AttendanceScreen>());
-    expect(homeScreenForUser(user), isNot(isA<DocumentsHomeScreen>()));
+    // The shared Today landing offers no document action to an unknown
+    // role, and reads no document or leave decisions for it.
+    expect(todayQuickActions(user), isNot(contains(TodayAction.newDocument)));
+    expect(readsDocumentDecisions(user), isFalse);
+    expect(readsLeaveDecisions(user), isFalse);
 
     await tester.pumpWidget(
       MaterialApp(

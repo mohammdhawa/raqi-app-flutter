@@ -4,7 +4,11 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/state_views.dart';
+import '../../../shared/widgets/sunaa_page.dart';
+import '../../../shared/widgets/sunaa_ui.dart';
+import '../../requests/presentation/decision_rows.dart' show arabicShortDate;
 import '../data/devices_repository.dart';
 import '../domain/device_session.dart';
 
@@ -28,36 +32,29 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<bool> _confirm(String title, String body, String action) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('إلغاء'),
-            ),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: AppColors.rejected),
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(action),
-            ),
-          ],
-        ),
-      ),
+  Future<bool> _confirm({
+    required String title,
+    required String body,
+    required String action,
+  }) async {
+    final result = await showSunaaConfirmSheet(
+      context,
+      title: title,
+      subtitle: body,
+      confirmLabel: action,
+      confirmIcon: Icons.logout_rounded,
+      danger: true,
+      confirmKey: const Key('devices-confirm'),
     );
-    return ok ?? false;
+    return result != null;
   }
 
   Future<void> _revoke(DeviceSession device) async {
     final ok = await _confirm(
-      'تسجيل الخروج من الجهاز',
-      'سيُسجَّل الخروج من «${device.displayName}» وسيحتاج إلى إدخال كلمة المرور من جديد.',
-      'تسجيل الخروج',
+      title: 'تسجيل الخروج من الجهاز؟',
+      body: 'سيُسجَّل الخروج من «${device.displayName}» وسيحتاج إلى إدخال '
+          'كلمة المرور من جديد.',
+      action: 'تسجيل الخروج',
     );
     if (!ok || !mounted) return;
 
@@ -81,10 +78,10 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   Future<void> _revokeOthers(List<DeviceSession> devices) async {
     final others = devices.where((d) => !d.isCurrent).length;
     final ok = await _confirm(
-      'تسجيل الخروج من الأجهزة الأخرى',
-      'سيُسجَّل الخروج من ${_devicesCount(others)}. '
-          'سيبقى هذا الجهاز مسجّل الدخول.',
-      'تسجيل الخروج',
+      title: 'تسجيل الخروج من الأجهزة الأخرى؟',
+      body: 'سيُسجَّل الخروج من ${_devicesCount(others)} ويبقى هذا الجهاز '
+          'مسجّل الدخول.',
+      action: 'تسجيل خروج الأجهزة الأخرى',
     );
     if (!ok || !mounted) return;
 
@@ -102,19 +99,25 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(devicesProvider);
+    final devices = async.valueOrNull;
+    final hasOthers = devices?.any((d) => !d.isCurrent) ?? false;
 
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          title: const Text('الأجهزة المسجّل دخولها'),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-        ),
-        body: async.when(
-          loading: () => const AlraqiLoading(),
-          error: (e, _) => ErrorStateView(
+    const title = 'الأجهزة المسجّل دخولها';
+    const subtitle = 'راجع الأجهزة التي تستخدم حسابك الآن.';
+
+    return async.when(
+      loading: () => const SunaaPushedPage(
+        context: 'الحساب',
+        title: title,
+        subtitle: subtitle,
+        children: [SizedBox(height: 160, child: AlraqiLoading())],
+      ),
+      error: (e, _) => SunaaPushedPage(
+        context: 'الحساب',
+        title: title,
+        subtitle: subtitle,
+        children: [
+          ErrorStateView(
             failure: e is ApiFailure
                 ? e
                 : ApiFailure(
@@ -123,58 +126,107 @@ class _DevicesScreenState extends ConsumerState<DevicesScreen> {
                   ),
             onRetry: () => ref.invalidate(devicesProvider),
           ),
-          data: (devices) => RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () => ref.refresh(devicesProvider.future),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                const Text(
-                  'هذه الأجهزة مسجّل دخولها بحسابك الآن. إذا رأيت جهازاً لا تعرفه '
-                  'سجّل الخروج منه ثم غيّر كلمة المرور عبر الإدارة.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.7,
-                    color: AppColors.text2,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                for (final d in devices)
-                  _DeviceTile(
-                    device: d,
-                    busy: _busy.contains(d.id) || _busyAll,
-                    onRevoke: d.isCurrent || _busyAll ? null : () => _revoke(d),
-                  ),
-                if (devices.any((d) => !d.isCurrent)) ...[
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: AppColors.rejected,
-                      side: const BorderSide(color: AppColors.rejected),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                    icon: _busyAll
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.logout, size: 18),
-                    label: const Text('تسجيل الخروج من كل الأجهزة الأخرى'),
-                    onPressed: _busyAll ? null : () => _revokeOthers(devices),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
+        ],
       ),
+      data: (devices) {
+        final current = devices.where((d) => d.isCurrent).toList();
+        final others = devices.where((d) => !d.isCurrent).toList();
+        return SunaaPushedPage(
+          context: 'الحساب',
+          title: title,
+          subtitle: subtitle,
+          onRefresh: () => ref.refresh(devicesProvider.future),
+          bottomBar: hasOthers
+              ? SunaaActionBar(
+                  children: [
+                    SunaaButton.danger(
+                      key: const Key('devices-revoke-all'),
+                      label: 'تسجيل الخروج من كل الأجهزة الأخرى',
+                      icon: Icons.logout_rounded,
+                      loading: _busyAll,
+                      onPressed:
+                          _busyAll ? null : () => _revokeOthers(devices),
+                    ),
+                  ],
+                )
+              : null,
+          children: [
+            if (current.isNotEmpty) _CurrentDeviceHero(device: current.first),
+            SunaaSubhead(
+              'الأجهزة الأخرى',
+              top: 18,
+              meta: others.isEmpty ? null : _otherCount(others.length),
+            ),
+            if (others.isEmpty)
+              SunaaCard(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'لا يوجد جهاز آخر مسجّل الدخول بحسابك.',
+                  style: TextStyle(fontSize: 13, color: AppColors.text2),
+                ),
+              )
+            else
+              SunaaCardList(
+                children: [
+                  for (final d in others)
+                    _DeviceRow(
+                      device: d,
+                      busy: _busy.contains(d.id) || _busyAll,
+                      onRevoke: _busyAll ? null : () => _revoke(d),
+                    ),
+                ],
+              ),
+            const SizedBox(height: 12),
+            const SunaaNote(
+              'إذا رأيت جهازاً لا تعرفه، سجّل خروجه ثم غيّر كلمة المرور عبر '
+              'الإدارة.',
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  static String _otherCount(int n) => switch (n) {
+        1 => 'جهاز واحد',
+        2 => 'جهازان',
+        >= 3 && <= 10 => '$n أجهزة',
+        _ => '$n جهازاً',
+      };
+}
+
+class _CurrentDeviceHero extends StatelessWidget {
+  const _CurrentDeviceHero({required this.device});
+
+  final DeviceSession device;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = device.displayName;
+    final latin = RegExp(r'^[\x00-\x7F]+$').hasMatch(name);
+    final parts = ['نشط الآن'];
+    if (device.createdAt != null) {
+      parts.add('تسجيل الدخول ${_when(device.createdAt!)}');
+    }
+    return SunaaHeroMini(
+      key: Key('device-${device.id}'),
+      eyebrow: 'الجهاز الحالي',
+      title: name,
+      titleStyle: latin
+          ? AppTheme.latin(
+              size: 19,
+              weight: FontWeight.w700,
+              color: AppColors.textOnDark,
+              height: 1.5,
+            )
+          : null,
+      subtitle: parts.join(' · '),
     );
   }
 }
 
-class _DeviceTile extends StatelessWidget {
-  const _DeviceTile({
+class _DeviceRow extends StatelessWidget {
+  const _DeviceRow({
     required this.device,
     required this.busy,
     required this.onRevoke,
@@ -186,113 +238,54 @@ class _DeviceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final icon = device.isWeb
-        ? Icons.computer_outlined
-        : Icons.phone_android_outlined;
-
-    return Container(
+    final icon =
+        device.isWeb ? Icons.computer_outlined : Icons.smartphone_outlined;
+    return SunaaRow(
       key: Key('device-${device.id}'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: device.isCurrent ? AppColors.primary : AppColors.border,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: AppColors.accentSoft,
-              borderRadius: BorderRadius.circular(4),
+      minHeight: 74,
+      leading: SunaaRowIcon(icon, tint: SunaaTint.sky),
+      title: device.displayName,
+      subtitle: _subtitle(device),
+      trailing: busy
+          ? const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          : IconButton(
+              tooltip: 'تسجيل الخروج من هذا الجهاز',
+              icon: Icon(
+                Icons.logout_rounded,
+                color: SunaaInk.dangerIcon,
+                size: 21,
+              ),
+              onPressed: onRevoke,
             ),
-            child: Icon(icon, color: AppColors.accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        device.displayName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
-                    if (device.isCurrent) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.approvedBg,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: const Text(
-                          'هذا الجهاز',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.approved,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _subtitle(device),
-                  style: const TextStyle(fontSize: 12, color: AppColors.text3),
-                ),
-              ],
-            ),
-          ),
-          if (!device.isCurrent)
-            busy
-                ? const Padding(
-                    padding: EdgeInsets.all(12),
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                : IconButton(
-                    tooltip: 'تسجيل الخروج من هذا الجهاز',
-                    icon: const Icon(Icons.logout, color: AppColors.rejected),
-                    onPressed: onRevoke,
-                  ),
-        ],
-      ),
     );
   }
 
   static String _subtitle(DeviceSession d) {
     final parts = <String>[];
     final active = d.lastUsedAt;
-    if (d.isCurrent) {
-      parts.add('نشط الآن');
-    } else if (active != null) {
-      parts.add('آخر استخدام ${formatWhen(active)}');
-    }
-    if (d.createdAt != null) {
-      parts.add('سجّل الدخول ${formatWhen(d.createdAt!)}');
-    }
+    if (active != null) parts.add('آخر استخدام ${_when(active)}');
+    if (d.createdAt != null) parts.add('دخول ${_when(d.createdAt!)}');
     return parts.join(' · ');
   }
+}
+
+/// «اليوم 04:26», «أمس 18:30», «8 نوفمبر», or «8 نوفمبر 2025» for an
+/// earlier year.
+String _when(DateTime when) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(when.year, when.month, when.day);
+  final diff = today.difference(day).inDays;
+  if (diff == 0 || diff == 1) return formatWhen(when, now: now);
+  final short = arabicShortDate(when);
+  return when.year == now.year ? short : '$short ${when.year}';
 }
 
 /// Arabic count of *other* devices: 1 → singular, 2 → dual, 3–10 → plural,

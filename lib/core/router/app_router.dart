@@ -8,12 +8,18 @@ import '../../features/app_update/presentation/app_update_providers.dart';
 import '../../features/app_update/presentation/update_required_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_history_screen.dart';
 import '../../features/attendance/presentation/screens/attendance_screen.dart';
+import '../../features/me/me_screen.dart';
+import '../../features/requests/presentation/requests_screen.dart';
+import '../../features/today/today_screen.dart';
+import '../shell/app_shell.dart';
+import '../theme/app_colors.dart';
+import '../../shared/widgets/sunaa_page.dart';
+import '../../shared/widgets/sunaa_ui.dart';
 import '../../features/attendance/presentation/screens/justification_form_screen.dart';
 import '../../features/attendance/presentation/screens/my_justifications_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_detail_screen.dart';
 import '../../features/attendance/presentation/screens/leave_request_form_screen.dart';
 import '../../features/attendance/presentation/screens/leave_screen.dart';
-import '../../features/auth/domain/user.dart';
 import '../../features/devices/presentation/devices_screen.dart';
 import '../../features/auth/presentation/providers/auth_controller.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
@@ -27,12 +33,15 @@ import '../../features/notifications/presentation/screens/notifications_screen.d
 import '../../features/splash/splash_screen.dart';
 import '../../features/team/presentation/team_screen.dart';
 
+final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
 /// App router. Uses a small [Listenable] adapter so go_router rebuilds when
 /// the auth state changes (login / logout / forced-logout via 401).
 final routerProvider = Provider<GoRouter>((ref) {
   final notifier = _AuthRouterNotifier(ref);
 
   return GoRouter(
+    navigatorKey: _rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: notifier,
     redirect: (context, state) {
@@ -46,8 +55,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // A build below the server's minimum goes nowhere but the update screen,
       // logged in or not. The check fails open (see appUpdateStatusProvider),
       // so this only ever fires on an explicit answer from the server.
-      final updateRequired = ref.read(appUpdateStatusProvider).valueOrNull
-          is AppUpdateRequired;
+      final updateRequired =
+          ref.read(appUpdateStatusProvider).valueOrNull is AppUpdateRequired;
       final onUpdateScreen = state.matchedLocation == '/update-required';
       if (updateRequired) return onUpdateScreen ? null : '/update-required';
       if (onUpdateScreen) return '/splash';
@@ -71,11 +80,11 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       // Same fail-closed reading for the team board: the server refuses the
       // data anyway, but a user without the capability shouldn't land on a
-      // screen that can only show an error.
+      // screen that can only show an error. Their third tab is سجلّي.
       if (authState is AuthAuthenticated &&
           state.matchedLocation == '/team' &&
           !authState.user.canViewTeam) {
-        return '/';
+        return '/my-record';
       }
       return null;
     },
@@ -92,151 +101,196 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/login',
         builder: (_, __) => const LoginScreen(),
       ),
-      GoRoute(
-        path: '/',
-        builder: (_, __) => const _HomeScreen(),
-        routes: [
-          GoRoute(
-            path: 'documents/new',
-            builder: (_, __) => const CreateDocumentScreen(),
-          ),
-          GoRoute(
-            path: 'documents/:id',
-            builder: (context, state) {
-              final id = int.tryParse(state.pathParameters['id'] ?? '');
-              if (id == null) {
-                return const _NotFoundScreen();
-              }
-              return DocumentDetailsScreen(documentId: id);
-            },
-          ),
-          GoRoute(
-            path: 'notifications',
-            builder: (_, __) => const NotificationsScreen(),
+      StatefulShellRoute.indexedStack(
+        builder: (_, __, shell) => AppShell(navigationShell: shell),
+        branches: [
+          // اليوم. Every screen reached from the app is a child of `/` on
+          // the root navigator: it covers the navbar, and a deep link still
+          // builds the home underneath so back has somewhere to go.
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'broadcast/:id',
-                builder: (context, state) {
-                  final id = state.pathParameters['id'] ?? '';
-                  if (id.isEmpty) return const _NotFoundScreen();
-                  // When opened from the in-app list, the notification comes
-                  // through as `extra` so its content renders immediately.
-                  final extra = state.extra;
-                  return BroadcastNotificationScreen(
-                    broadcastId: id,
-                    initial: extra is AppNotification ? extra : null,
-                  );
-                },
+                path: '/',
+                builder: (_, __) => const TodayScreen(),
+                routes: [
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'documents/new',
+                    builder: (_, __) => const CreateDocumentScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'documents/:id',
+                    builder: (context, state) {
+                      final id = int.tryParse(state.pathParameters['id'] ?? '');
+                      if (id == null) {
+                        return const NotFoundScreen();
+                      }
+                      return DocumentDetailsScreen(documentId: id);
+                    },
+                  ),
+                  // The full inbox / outbox, reached from the Requests tab.
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'documents',
+                    builder: (_, __) => const DocumentsHomeScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'notifications',
+                    builder: (_, __) => const NotificationsScreen(),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: _rootNavigatorKey,
+                        path: 'broadcast/:id',
+                        builder: (context, state) {
+                          final id = state.pathParameters['id'] ?? '';
+                          if (id.isEmpty) return const NotFoundScreen();
+                          // When opened from the in-app list, the notification comes
+                          // through as `extra` so its content renders immediately.
+                          final extra = state.extra;
+                          return BroadcastNotificationScreen(
+                            broadcastId: id,
+                            initial: extra is AppNotification ? extra : null,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'about',
+                    builder: (_, __) => const AboutScreen(),
+                  ),
+                  // Open to everyone signed in: the server lists only the caller's
+                  // own direct reports, and an empty team for anyone else.
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'my-team',
+                    builder: (_, __) => const MyTeamScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'devices',
+                    builder: (_, __) => const DevicesScreen(),
+                  ),
+                  GoRoute(
+                    parentNavigatorKey: _rootNavigatorKey,
+                    path: 'attendance',
+                    builder: (_, __) => const AttendanceScreen(),
+                    routes: [
+                      GoRoute(
+                        parentNavigatorKey: _rootNavigatorKey,
+                        path: 'history',
+                        // `?date=YYYY-MM-DD` opens the listing on a single day — how
+                        // an `attendance_rejected` notification for an earlier date
+                        // lands on the day it is about. A malformed value is ignored
+                        // rather than failing the route: the unfiltered history is
+                        // still the right screen.
+                        builder: (context, state) {
+                          final raw = state.uri.queryParameters['date'];
+                          final parsed =
+                              raw == null ? null : DateTime.tryParse(raw);
+                          return AttendanceHistoryScreen(
+                            initialDate: parsed == null
+                                ? null
+                                : DateTime(
+                                    parsed.year, parsed.month, parsed.day),
+                          );
+                        },
+                      ),
+                      // «إرسال تبرير» for a refused attempt, and «تبريراتي».
+                      GoRoute(
+                        parentNavigatorKey: _rootNavigatorKey,
+                        path: 'justify/:attemptId',
+                        builder: (context, state) {
+                          final id = int.tryParse(
+                              state.pathParameters['attemptId'] ?? '');
+                          if (id == null) return const NotFoundScreen();
+                          return JustificationFormScreen(attemptId: id);
+                        },
+                      ),
+                      GoRoute(
+                        parentNavigatorKey: _rootNavigatorKey,
+                        path: 'justifications',
+                        builder: (_, __) => const MyJustificationsScreen(),
+                      ),
+                      GoRoute(
+                        parentNavigatorKey: _rootNavigatorKey,
+                        path: 'leave',
+                        builder: (context, state) {
+                          // Optional `{ 'tab': 1 }` extra selects the approvals tab.
+                          final extra = state.extra;
+                          final tab = extra is Map && extra['tab'] is int
+                              ? extra['tab'] as int
+                              : 0;
+                          return LeaveScreen(initialTab: tab);
+                        },
+                        routes: [
+                          GoRoute(
+                            parentNavigatorKey: _rootNavigatorKey,
+                            path: 'new',
+                            builder: (_, __) => const LeaveRequestFormScreen(),
+                          ),
+                          GoRoute(
+                            parentNavigatorKey: _rootNavigatorKey,
+                            path: 'requests/:id',
+                            builder: (context, state) {
+                              final id = int.tryParse(
+                                  state.pathParameters['id'] ?? '');
+                              if (id == null) return const NotFoundScreen();
+                              return LeaveRequestDetailScreen(
+                                  leaveRequestId: id);
+                            },
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ],
           ),
-          GoRoute(
-            path: 'about',
-            builder: (_, __) => const AboutScreen(),
-          ),
-          // Open to everyone signed in: the server lists only the caller's
-          // own direct reports, and an empty team for anyone else.
-          GoRoute(
-            path: 'my-team',
-            builder: (_, __) => const MyTeamScreen(),
-          ),
-          GoRoute(
-            path: 'devices',
-            builder: (_, __) => const DevicesScreen(),
-          ),
-          GoRoute(
-            path: 'team',
-            builder: (_, __) => const TeamScreen(),
-          ),
-          GoRoute(
-            path: 'attendance',
-            builder: (_, __) => const AttendanceScreen(),
+          // الطلبات
+          StatefulShellBranch(
             routes: [
               GoRoute(
-                path: 'history',
-                // `?date=YYYY-MM-DD` opens the listing on a single day — how
-                // an `attendance_rejected` notification for an earlier date
-                // lands on the day it is about. A malformed value is ignored
-                // rather than failing the route: the unfiltered history is
-                // still the right screen.
-                builder: (context, state) {
-                  final raw = state.uri.queryParameters['date'];
-                  final parsed = raw == null ? null : DateTime.tryParse(raw);
-                  return AttendanceHistoryScreen(
-                    initialDate: parsed == null
-                        ? null
-                        : DateTime(parsed.year, parsed.month, parsed.day),
-                  );
-                },
+                path: '/requests',
+                builder: (_, __) => const RequestsScreen(),
               ),
-              // «إرسال تبرير» for a refused attempt, and «تبريراتي».
+            ],
+          ),
+          // الفريق for team viewers, سجلّي for everyone else (the redirect
+          // above sends a user without the team capability to /my-record).
+          StatefulShellBranch(
+            routes: [
               GoRoute(
-                path: 'justify/:attemptId',
-                builder: (context, state) {
-                  final id =
-                      int.tryParse(state.pathParameters['attemptId'] ?? '');
-                  if (id == null) return const _NotFoundScreen();
-                  return JustificationFormScreen(attemptId: id);
-                },
+                path: '/team',
+                builder: (_, state) => TeamScreen(
+                  focus: TeamFocus.fromQuery(state.uri.queryParameters),
+                ),
               ),
               GoRoute(
-                path: 'justifications',
-                builder: (_, __) => const MyJustificationsScreen(),
+                path: '/my-record',
+                builder: (_, __) => const AttendanceHistoryScreen(asTab: true),
               ),
+            ],
+          ),
+          // أنا
+          StatefulShellBranch(
+            routes: [
               GoRoute(
-                path: 'leave',
-                builder: (context, state) {
-                  // Optional `{ 'tab': 1 }` extra selects the approvals tab.
-                  final extra = state.extra;
-                  final tab = extra is Map && extra['tab'] is int
-                      ? extra['tab'] as int
-                      : 0;
-                  return LeaveScreen(initialTab: tab);
-                },
-                routes: [
-                  GoRoute(
-                    path: 'new',
-                    builder: (_, __) => const LeaveRequestFormScreen(),
-                  ),
-                  GoRoute(
-                    path: 'requests/:id',
-                    builder: (context, state) {
-                      final id = int.tryParse(state.pathParameters['id'] ?? '');
-                      if (id == null) return const _NotFoundScreen();
-                      return LeaveRequestDetailScreen(leaveRequestId: id);
-                    },
-                  ),
-                ],
+                path: '/me',
+                builder: (_, __) => const MeScreen(),
               ),
             ],
           ),
         ],
       ),
     ],
-    errorBuilder: (_, __) => const _NotFoundScreen(),
+    errorBuilder: (_, __) => const NotFoundScreen(),
   );
 });
-
-/// Picks the landing screen from positive role capabilities. A missing or
-/// unknown role gets only the employee-level attendance surface.
-class _HomeScreen extends ConsumerWidget {
-  const _HomeScreen();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(currentUserProvider);
-    return homeScreenForUser(user);
-  }
-}
-
-/// Pure landing decision kept public so fail-closed behavior is testable.
-Widget homeScreenForUser(User? user) {
-  if (user?.canUseDocumentWorkflow == true) {
-    return const DocumentsHomeScreen();
-  }
-
-  return const AttendanceScreen();
-}
 
 class _AuthRouterNotifier extends ChangeNotifier {
   _AuthRouterNotifier(Ref ref) {
@@ -262,25 +316,33 @@ class _AuthRouterNotifier extends ChangeNotifier {
   }
 }
 
-class _NotFoundScreen extends StatelessWidget {
-  const _NotFoundScreen();
+class NotFoundScreen extends StatelessWidget {
+  const NotFoundScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 19),
             children: [
-              const Icon(Icons.search_off, size: 64),
-              const SizedBox(height: 12),
-              const Text('الصفحة غير موجودة.'),
-              const SizedBox(height: 12),
-              ElevatedButton(
+              const SunaaBrandBar(),
+              const SizedBox(height: 56),
+              const SunaaCentreState(
+                icon: Icons.search_rounded,
+                title: 'الصفحة غير موجودة',
+                message: 'يمكنك العودة إلى الرئيسية ومتابعة عملك.',
+                tint: SunaaTint.wheat,
+              ),
+              const SizedBox(height: 18),
+              SunaaButton(
+                key: const Key('not-found-home'),
+                label: 'العودة للرئيسية',
+                icon: Icons.home_outlined,
                 onPressed: () => GoRouter.of(context).go('/'),
-                child: const Text('العودة للرئيسية'),
               ),
             ],
           ),

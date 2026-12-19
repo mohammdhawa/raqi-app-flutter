@@ -9,7 +9,7 @@ class AlraqiLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: SizedBox(
         width: 32,
         height: 32,
@@ -59,7 +59,7 @@ class EmptyStateView extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppColors.text,
@@ -72,7 +72,7 @@ class EmptyStateView extends StatelessWidget {
                 child: Text(
                   subtitle!,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w400,
                     color: AppColors.text2,
@@ -120,7 +120,7 @@ class ErrorStateView extends StatelessWidget {
                 color: AppColors.rejectedBg,
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline,
                 size: 40,
                 color: AppColors.rejected,
@@ -130,7 +130,7 @@ class ErrorStateView extends StatelessWidget {
             Text(
               arabicMessageFor(failure.code, fallback: failure.message),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: AppColors.text,

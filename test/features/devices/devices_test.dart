@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pixel 7'), findsOneWidget);
-    expect(find.text('هذا الجهاز'), findsOneWidget);
+    expect(find.text('الجهاز الحالي'), findsOneWidget);
     // Only the other device has its own sign-out button.
     expect(find.byTooltip('تسجيل الخروج من هذا الجهاز'), findsOneWidget);
     expect(find.text('تسجيل الخروج من كل الأجهزة الأخرى'), findsOneWidget);

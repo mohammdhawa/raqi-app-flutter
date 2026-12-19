@@ -61,8 +61,7 @@ TeamRepository _repo(_RoutedAdapter adapter) {
   return TeamRepository(client);
 }
 
-Map<String, Object?> _row(int id, String name, String status,
-        {String? out}) =>
+Map<String, Object?> _row(int id, String name, String status, {String? out}) =>
     {
       'record_id': id,
       'user_id': id,
@@ -94,8 +93,8 @@ TeamDay _day() => TeamDay(
       date: DateTime(2026, 11, 12),
       workingDay: true,
       present: [
-        TeamAttendanceRow.fromJson(_row(1, 'Ali', 'checked_out',
-            out: '2026-11-12 16:30:00')),
+        TeamAttendanceRow.fromJson(
+            _row(1, 'Ali', 'checked_out', out: '2026-11-12 16:30:00')),
         TeamAttendanceRow.fromJson(_row(2, 'Sara', 'checked_in')),
       ],
       absent: const [TeamMember(id: 3, name: 'Khaled', department: 'Demo')],
@@ -145,8 +144,8 @@ void main() {
       });
       final restored = User.fromJson(u.toJson());
       expect(restored.permissions, {'leave.excuse'});
-      expect(restored.copyWith(sessionStale: true).permissions,
-          {'leave.excuse'});
+      expect(
+          restored.copyWith(sessionStale: true).permissions, {'leave.excuse'});
     });
   });
 
@@ -166,7 +165,10 @@ void main() {
               'rejected': [
                 {
                   ..._row(5, 'Huda', 'checked_in'),
-                  'rejection': {'reason': 'location', 'reason_label': 'خارج الموقع'},
+                  'rejection': {
+                    'reason': 'location',
+                    'reason_label': 'خارج الموقع'
+                  },
                 },
               ],
             }
@@ -202,7 +204,8 @@ void main() {
       expect(day.absentTotal, 2);
       expect(day.onLeave.single.leaveRequestId, 7);
       expect(day.excused.single.isExcuse, isTrue);
-      expect(day.flagged.map((r) => r.status), ['missing_checkout', 'rejected']);
+      expect(
+          day.flagged.map((r) => r.status), ['missing_checkout', 'rejected']);
       expect(day.rejected.single.rejectionReason, 'خارج الموقع');
       expect(
         adapter.requests.map((r) => r.queryParameters['date']).toSet(),
@@ -231,7 +234,8 @@ void main() {
       final sent = adapter.requests.single;
       expect(sent.method, 'POST');
       expect(sent.path, '/attendance/leave-requests/7/return-to-work');
-      expect(sent.data, {'returned_on': '2026-11-12', 'reason': 'came back early'});
+      expect(sent.data,
+          {'returned_on': '2026-11-12', 'reason': 'came back early'});
       expect(result.cancelled, isFalse);
       expect(result.daysReturned, 3);
     });
@@ -297,10 +301,10 @@ void main() {
     testWidgets('counts each tab and lists who is in', (tester) async {
       await pump(tester, user: hr);
 
-      expect(find.text('الحضور (2)'), findsOneWidget);
-      expect(find.text('الغياب (1)'), findsOneWidget);
-      expect(find.text('في إجازة (2)'), findsOneWidget);
-      expect(find.text('تنبيهات (1)'), findsOneWidget);
+      expect(find.bySemanticsLabel('حاضرون (2)'), findsOneWidget);
+      expect(find.bySemanticsLabel('غائبون (1)'), findsOneWidget);
+      expect(find.bySemanticsLabel('في إجازة (2)'), findsOneWidget);
+      expect(find.bySemanticsLabel('تنبيه (1)'), findsOneWidget);
       expect(find.text('Ali'), findsOneWidget);
       expect(find.text('في العمل'), findsOneWidget); // Sara, still in
     });
@@ -308,7 +312,7 @@ void main() {
     testWidgets('offers back-to-work on a leave, never on an excuse',
         (tester) async {
       await pump(tester, user: hr);
-      await tester.tap(find.text('في إجازة (2)'));
+      await tester.tap(find.byKey(const Key('team-stat-2')));
       await tester.pumpAndSettle();
 
       expect(find.text('Lina'), findsOneWidget);
@@ -343,7 +347,7 @@ void main() {
           permissions: {'attendance.report.view'},
         ),
       );
-      await tester.tap(find.text('في إجازة (2)'));
+      await tester.tap(find.byKey(const Key('team-stat-2')));
       await tester.pumpAndSettle();
 
       expect(find.text('Lina'), findsOneWidget);

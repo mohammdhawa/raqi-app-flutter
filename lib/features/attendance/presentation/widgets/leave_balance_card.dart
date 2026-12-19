@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 import '../../domain/leave.dart';
 import '../providers/leave_providers.dart';
 
@@ -11,19 +12,39 @@ import '../providers/leave_providers.dart';
 /// used, and remaining days for the current year. Handles its own
 /// loading / error states off [leaveBalanceProvider].
 class LeaveBalanceCard extends ConsumerWidget {
-  const LeaveBalanceCard({super.key, this.onTap});
+  const LeaveBalanceCard({super.key, this.onTap, this.hero = false});
 
   /// Optional tap target (e.g. open the leave hub).
   final VoidCallback? onTap;
+
+  /// The forest «رصيد الإجازة السنوية» block at the top of the leave hub.
+  final bool hero;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final balanceAsync = ref.watch(leaveBalanceProvider);
 
+    if (hero) {
+      return balanceAsync.when(
+        data: (balance) => _HeroContent(balance: balance),
+        loading: () => const SunaaHero(child: _LoadingState(onDark: true)),
+        error: (e, _) => SunaaCard(
+          padding: const EdgeInsets.all(14),
+          child: _ErrorState(
+            message: e is ApiFailure
+                ? arabicMessageFor(e.code,
+                    fallback: 'تعذّر تحميل رصيد الإجازات.')
+                : 'تعذّر تحميل رصيد الإجازات.',
+            onRetry: () => ref.invalidate(leaveBalanceProvider),
+          ),
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppColors.r2xl),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
       ),
       clipBehavior: Clip.antiAlias,
@@ -63,7 +84,7 @@ class _Content extends StatelessWidget {
       children: [
         Row(
           children: [
-            const Icon(
+            Icon(
               Icons.beach_access_outlined,
               size: 18,
               color: AppColors.primary,
@@ -77,7 +98,7 @@ class _Content extends StatelessWidget {
             ),
             const Spacer(),
             if (showChevron)
-              const Icon(
+              Icon(
                 Icons.chevron_left_rounded,
                 size: 22,
                 color: AppColors.text3,
@@ -208,11 +229,13 @@ class _Stat extends StatelessWidget {
 }
 
 class _LoadingState extends StatelessWidget {
-  const _LoadingState();
+  const _LoadingState({this.onDark = false});
+
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
+    return SizedBox(
       height: 86,
       child: Center(
         child: SizedBox(
@@ -220,9 +243,117 @@ class _LoadingState extends StatelessWidget {
           height: 22,
           child: CircularProgressIndicator(
             strokeWidth: 2.5,
-            color: AppColors.primary,
+            color: onDark ? Colors.white : AppColors.primary,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _HeroContent extends StatelessWidget {
+  const _HeroContent({required this.balance});
+
+  final LeaveBalance balance;
+
+  static String _days(int n) => switch (n) {
+        1 => 'يوم واحد',
+        2 => 'يومان',
+        <= 10 => '$n أيام',
+        _ => '$n يوماً',
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final allocated = balance.allocatedDays;
+    final used = balance.usedDays.clamp(0, allocated > 0 ? allocated : 0);
+    const segments = 15;
+    final usedSegments =
+        allocated <= 0 ? 0 : ((used / allocated) * segments).round();
+    return SunaaHero(
+      key: const Key('leave-balance-hero'),
+      watermark: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Expanded(child: HeroEyebrow('رصيد الإجازة السنوية')),
+              Text(
+                '${balance.year}',
+                style: AppTheme.numbers(
+                  size: 12,
+                  color: AppColors.heroText2,
+                  letterSpacing: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${balance.remainingDays}',
+                style: AppTheme.numbers(
+                  size: 46,
+                  weight: FontWeight.w700,
+                  color: Colors.white,
+                  letterSpacing: -1,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                balance.remainingDays == 1 ? 'يوم متبقٍ' : 'يوماً متبقياً',
+                style: const TextStyle(fontSize: 14, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            textDirection: TextDirection.ltr,
+            children: [
+              for (var i = 0; i < segments; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      // Used days fill from the start of the bar (the left in
+                      // the design) in sand; what is left stays sage.
+                      color: i < usedSegments
+                          ? const Color(0xFFDCC48A)
+                          : const Color(0xFF7FA68E),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'المتبقي ${balance.remainingDays} · المستخدم ${balance.usedDays}'
+            ' · المخصص ${_days(allocated)}',
+            style: TextStyle(fontSize: 11.5, color: AppColors.heroText2),
+          ),
+          if (balance.nonDeductingDays > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              'أيام لم تُخصم من الرصيد: ${balance.nonDeductingDays}',
+              style: const TextStyle(fontSize: 11.5, color: Colors.white),
+            ),
+          ],
+          if (balance.overBalanceDays > 0) ...[
+            const SizedBox(height: 6),
+            Text(
+              'أيام تجاوزت الرصيد: ${balance.overBalanceDays}',
+              style: const TextStyle(
+                  fontSize: 11.5, color: Color(0xFFF1D7A0)),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -238,7 +369,7 @@ class _ErrorState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        const Icon(Icons.error_outline, size: 20, color: AppColors.rejected),
+        Icon(Icons.error_outline, size: 20, color: AppColors.rejected),
         const SizedBox(width: 10),
         Expanded(
           child: Text(message, style: AppTheme.bodyS(color: AppColors.text2)),

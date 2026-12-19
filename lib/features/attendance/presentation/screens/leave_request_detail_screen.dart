@@ -9,7 +9,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../domain/leave.dart';
 import '../providers/leave_providers.dart';
-import '../widgets/leave_status_chip.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 
 /// Detail view for a single leave request. Opened from the lists and from
 /// notification taps (`leave_request_id`). The server's `can_review` decides
@@ -41,7 +42,7 @@ class _LeaveRequestDetailScreenState
           backgroundColor: status == LeaveStatus.approved
               ? AppColors.approved
               : AppColors.rejected,
-          content: Text(_reviewOutcomeMessage(status, updated)),
+          content: Text(leaveReviewOutcomeMessage(status, updated)),
         ),
       );
       // The reviewed request may drop out of the (filtered) approvals list,
@@ -63,33 +64,19 @@ class _LeaveRequestDetailScreenState
 
   Future<void> _confirmAndReview(LeaveStatus status) async {
     final isApprove = status == LeaveStatus.approved;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(isApprove ? 'اعتماد الطلب' : 'رفض الطلب'),
-        content: Text(
-          isApprove
-              ? 'هل أنت متأكد من اعتماد طلب الإجازة؟'
-              : 'هل أنت متأكد من رفض طلب الإجازة؟',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              isApprove ? 'اعتماد' : 'رفض',
-              style: TextStyle(
-                color: isApprove ? AppColors.approved : AppColors.rejected,
-              ),
-            ),
-          ),
-        ],
-      ),
+    // The leave review endpoint takes no note, so the sheet only confirms.
+    final ok = await showSunaaConfirmSheet(
+      context,
+      title: isApprove ? 'اعتماد الطلب' : 'رفض الطلب',
+      subtitle: isApprove
+          ? 'هل أنت متأكد من اعتماد طلب الإجازة؟'
+          : 'هل أنت متأكد من رفض طلب الإجازة؟',
+      confirmLabel: isApprove ? 'اعتماد' : 'تأكيد الرفض',
+      confirmIcon: isApprove ? Icons.check_rounded : Icons.close_rounded,
+      danger: !isApprove,
+      confirmKey: const Key('leave-review-confirm'),
     );
-    if (ok == true) await _review(status);
+    if (ok != null) await _review(status);
   }
 
   @override
@@ -103,19 +90,22 @@ class _LeaveRequestDetailScreenState
     final isReviewing = ref.watch(leaveApprovalsProvider
         .select((s) => s.reviewingIds.contains(widget.leaveRequestId)));
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        title: const Text('تفاصيل طلب الإجازة'),
-        leading: IconButton(
-          onPressed: () => context.pop(),
-          icon: const Icon(Icons.chevron_right),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SunaaSubnav(context: 'طلبات الإجازة'),
+              Expanded(child: _buildBody(requestAsync, user?.id)),
+            ],
+          ),
         ),
+        bottomNavigationBar: _buildActions(request, user?.id, isReviewing),
       ),
-      body: _buildBody(requestAsync, user?.id),
-      bottomNavigationBar: _buildActions(request, user?.id, isReviewing),
     );
   }
 
@@ -127,7 +117,7 @@ class _LeaveRequestDetailScreenState
 
     if (request == null) {
       if (requestAsync.isLoading) {
-        return const Center(
+        return Center(
           child: CircularProgressIndicator(color: AppColors.primary),
         );
       }
@@ -135,43 +125,29 @@ class _LeaveRequestDetailScreenState
       // nothing — offering a retry on the first and not the second is the
       // difference between "try again" and "stop trying".
       final failure = requestAsync.error;
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                failure == null
-                    ? Icons.search_off_rounded
-                    : Icons.wifi_off_rounded,
-                size: 56,
-                color: AppColors.text3,
-              ),
-              const SizedBox(height: 14),
-              Text(
-                failure is ApiFailure
-                    ? arabicMessageFor(failure.code, fallback: failure.message)
-                    : failure != null
-                        ? 'تعذّر تحميل طلب الإجازة.'
-                        : 'تعذّر العثور على طلب الإجازة.',
-                textAlign: TextAlign.center,
-                style: AppTheme.title(color: AppColors.text2),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: () => ref.invalidate(
-                    leaveRequestDetailProvider(widget.leaveRequestId)),
-                icon: const Icon(Icons.refresh_rounded, size: 18),
-                label: const Text('إعادة المحاولة'),
-              ),
-            ],
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(19, 48, 19, 0),
+        child: SunaaCentreState(
+          icon: failure == null
+              ? Icons.search_off_rounded
+              : Icons.cloud_off_outlined,
+          title: failure is ApiFailure
+              ? arabicMessageFor(failure.code, fallback: failure.message)
+              : failure != null
+                  ? 'تعذّر تحميل طلب الإجازة.'
+                  : 'تعذّر العثور على طلب الإجازة.',
+          tint: failure == null ? SunaaTint.sage : SunaaTint.rose,
+          compact: true,
+          action: SunaaButton.outline(
+            label: 'إعادة المحاولة',
+            icon: Icons.refresh_rounded,
+            onPressed: () => ref
+                .invalidate(leaveRequestDetailProvider(widget.leaveRequestId)),
           ),
         ),
       );
     }
 
-    final df = DateFormat('yyyy/MM/dd');
     // The stored label, falling back to the cached vocabulary when the row
     // carries an id but no text. Never parsed for meaning — see LeaveRequestTile.
     final typeLabel = (request.leaveType?.isNotEmpty ?? false)
@@ -187,15 +163,46 @@ class _LeaveRequestDetailScreenState
     final waitingBarWillShow =
         !viewerCanReview && (request.stepFor(currentUserId)?.isPending ?? false);
 
+    final range = request.startDate == request.endDate
+        ? 'يوم ${_longDate(request.startDate)}'
+        : 'من ${_shortDate(request.startDate)} إلى ${_longDate(request.endDate)}';
+    final rows = <(String, String)>[
+      (
+        'أيام العمل المحسوبة',
+        switch (request.days) {
+          1 => 'يوم واحد',
+          2 => 'يومان',
+          <= 10 => '${request.days} أيام',
+          _ => '${request.days} يوماً',
+        },
+      ),
+      (
+        'أثر الرصيد',
+        request.deductsBalance ? 'تُخصم من الرصيد' : 'لا تُخصم من الرصيد',
+      ),
+      if (currentApproverName != null)
+        (
+          request.isPending ? 'المعتمد الحالي' : 'صاحب القرار النهائي',
+          currentApproverName,
+        ),
+      if (request.requesterName != null) ('مقدم الطلب', request.requesterName!),
+    ];
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+      padding: const EdgeInsets.fromLTRB(19, 6, 19, 28),
       children: [
-        Row(
-          children: [
-            Text('الحالة', style: AppTheme.heading3()),
-            const Spacer(),
-            LeaveStatusChip(status: request.status, large: true),
-          ],
+        SunaaPageIntro(
+          title: 'تفاصيل طلب الإجازة',
+          subtitle: request.requesterName,
+        ),
+        const SizedBox(height: 16),
+        SunaaHeroMini(
+          key: const Key('leave-detail-hero'),
+          eyebrow: request.isPending && viewerCanReview
+              ? 'بانتظار موافقتك'
+              : request.status.arabicLabel,
+          title: typeLabel ?? 'طلب إجازة',
+          subtitle: range,
         ),
         // An approved leave the employee never submitted needs an explanation
         // on the screen they land on from the notification, not just a status
@@ -204,75 +211,32 @@ class _LeaveRequestDetailScreenState
           const SizedBox(height: 14),
           const _ExcuseBanner(),
         ],
-        const SizedBox(height: 16),
-        _InfoRow(
-          icon: Icons.login_rounded,
-          label: 'من تاريخ',
-          value: df.format(request.startDate),
-        ),
-        _InfoRow(
-          icon: Icons.logout_rounded,
-          label: 'إلى تاريخ',
-          value: df.format(request.endDate),
-        ),
-        _InfoRow(
-          icon: Icons.timelapse_rounded,
-          label: 'أيام العمل المحسوبة',
-          value: '${request.days} ${request.days == 1 ? "يوم" : "أيام"}',
-        ),
-        _InfoRow(
-          icon: request.deductsBalance
-              ? Icons.remove_circle_outline
-              : Icons.verified_outlined,
-          label: 'أثر الرصيد',
-          value:
-              request.deductsBalance ? 'تُخصم من الرصيد' : 'لا تُخصم من الرصيد',
-        ),
-        if (typeLabel != null)
-          _InfoRow(
-            icon: Icons.label_outline,
-            label: 'نوع الإجازة',
-            value: typeLabel,
+        const SunaaSubhead('بيانات الطلب', top: 20),
+        SunaaPaddedCard(
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++)
+                SunaaKeyValue(
+                  label: rows[i].$1,
+                  value: rows[i].$2,
+                  last: i == rows.length - 1 &&
+                      (request.reason == null || request.reason!.isEmpty),
+                ),
+              if (request.reason != null && request.reason!.isNotEmpty)
+                SunaaKeyValue(label: 'السبب', value: request.reason!, last: true),
+            ],
           ),
-        if (currentApproverName != null)
-          _InfoRow(
-            icon: Icons.verified_user_outlined,
-            label: request.isPending ? 'المعتمد الحالي' : 'صاحب القرار النهائي',
-            value: currentApproverName,
-          ),
-        if (request.requesterName != null)
-          _InfoRow(
-            icon: Icons.person_outline_rounded,
-            label: 'مقدم الطلب',
-            value: request.requesterName!,
-          ),
+        ),
         if (request.isPending &&
             !viewerCanReview &&
             !waitingBarWillShow &&
             currentApproverName != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           _WaitingForApproverBanner(name: currentApproverName),
         ],
         if (request.approvals.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          Text('سلسلة الموافقة', style: AppTheme.heading3()),
-          const SizedBox(height: 12),
-          _LeaveApprovalChain(request: request),
-        ],
-        if (request.reason != null && request.reason!.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text('السبب', style: AppTheme.label(color: AppColors.text2)),
-          const SizedBox(height: 6),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppColors.rLg),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Text(request.reason!, style: AppTheme.body()),
-          ),
+          const SunaaSubhead('سلسلة الموافقة', top: 20),
+          _LeaveApprovalChain(request: request, viewerId: currentUserId),
         ],
       ],
     );
@@ -313,105 +277,50 @@ class _LeaveRequestDetailScreenState
     final isSelfAssigned =
         request.requesterId != null && request.requesterId == request.managerId;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-        boxShadow: AppColors.shActionBar,
-      ),
-      child: isReviewing
-          ? const SizedBox(
-              height: 48,
-              child: Center(
-                child: SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: AppColors.primary),
+    return SunaaActionBar(
+      top: isSelfAssigned
+          ? Container(
+              key: const Key('leave-self-approval-notice'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.rejectedBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'لا يمكن اعتماد طلب إجازة مقدَّمه هو نفسه معتمِده. '
+                'يمكن رفض الطلب فقط.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.rejected,
+                  fontWeight: FontWeight.w600,
+                  height: 1.5,
                 ),
               ),
             )
-          : Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isSelfAssigned) ...[
-                  Container(
-                    key: const Key('leave-self-approval-notice'),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppColors.rejectedBg,
-                      borderRadius: BorderRadius.circular(AppColors.rLg),
-                      border: Border.all(
-                        color: AppColors.rejected.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.info_outline,
-                            size: 16, color: AppColors.rejected),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'لا يمكن اعتماد طلب إجازة مقدَّمه هو نفسه معتمِده. '
-                            'يمكن رفض الطلب فقط.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: AppColors.rejected,
-                              fontWeight: FontWeight.w600,
-                              height: 1.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('leave-reject-button'),
-                        onPressed: () =>
-                            _confirmAndReview(LeaveStatus.rejected),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.rejected,
-                          side: const BorderSide(
-                              color: AppColors.rejected, width: 1.5),
-                          minimumSize: const Size.fromHeight(48),
-                        ),
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        label: const Text('رفض'),
-                      ),
-                    ),
-                    // Approve is dropped entirely rather than disabled: a
-                    // greyed-out button invites tapping it to find out why,
-                    // and the notice above already gives the reason.
-                    if (!isSelfAssigned) ...[
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ElevatedButton.icon(
-                          key: const Key('leave-approve-button'),
-                          onPressed: () =>
-                              _confirmAndReview(LeaveStatus.approved),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.approved,
-                            foregroundColor: Colors.white,
-                            minimumSize: const Size.fromHeight(48),
-                          ),
-                          icon: const Icon(Icons.check_rounded, size: 20),
-                          label: const Text('اعتماد'),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
+          : null,
+      children: [
+        // Approve leads (the right in RTL, as designed). It is dropped entirely
+        // rather than disabled: a greyed-out
+        // button invites tapping it to find out why, and the notice above
+        // already gives the reason.
+        if (!isSelfAssigned)
+          SunaaButton(
+            key: const Key('leave-approve-button'),
+            label: 'اعتماد الطلب',
+            icon: Icons.check_rounded,
+            loading: isReviewing,
+            onPressed: isReviewing
+                ? null
+                : () => _confirmAndReview(LeaveStatus.approved),
+          ),
+        SunaaButton.danger(
+          key: const Key('leave-reject-button'),
+          label: 'رفض',
+          onPressed: isReviewing
+              ? null
+              : () => _confirmAndReview(LeaveStatus.rejected),
+        ),
+      ],
     );
   }
 }
@@ -424,7 +333,7 @@ class _LeaveRequestDetailScreenState
 /// approved" claims a decision the people after them have yet to make. The
 /// review call hands back exactly that updated request; this reads it instead
 /// of assuming the tapped button was the last word.
-String _reviewOutcomeMessage(LeaveStatus status, LeaveRequest updated) {
+String leaveReviewOutcomeMessage(LeaveStatus status, LeaveRequest updated) {
   if (status != LeaveStatus.approved) return 'تم رفض طلب الإجازة.';
   if (!updated.isPending) return 'تم اعتماد طلب الإجازة.';
   // Named from `current_approver_id` alone — deliberately NOT through
@@ -483,17 +392,17 @@ class _WaitingForApproverBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.pendingBg,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.hourglass_top_rounded,
+          Icon(Icons.hourglass_top_rounded,
               size: 18, color: AppColors.pendingText),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               'بانتظار موافقة $name',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.pendingText,
                 fontWeight: FontWeight.w700,
@@ -510,9 +419,10 @@ class _WaitingForApproverBanner extends StatelessWidget {
 /// and uses a dash icon — never the pending gold/hourglass treatment — because
 /// a rejection means no work will ever be requested from that approver.
 class _LeaveApprovalChain extends StatelessWidget {
-  const _LeaveApprovalChain({required this.request});
+  const _LeaveApprovalChain({required this.request, required this.viewerId});
 
   final LeaveRequest request;
+  final int? viewerId;
 
   @override
   Widget build(BuildContext context) {
@@ -523,27 +433,34 @@ class _LeaveApprovalChain extends StatelessWidget {
     // current step, so it is deliberately not consulted then.
     final effectiveCurrentId = request.currentApproverId ??
         (request.isPending ? request.managerId : null);
-    return Column(
-      children: [
-        for (var index = 0; index < ordered.length; index++)
-          _LeaveApprovalStepRow(
-            step: ordered[index],
-            number: request.stepNumberOf(ordered[index]),
-            isCurrent: ordered[index].userId == effectiveCurrentId &&
-                ordered[index].status == LeaveApprovalStatus.pending,
-            isLast: index == ordered.length - 1,
-          ),
-      ],
+    return SunaaPaddedCard(
+      key: const Key('leave-approval-chain'),
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
+      child: Column(
+        children: [
+          for (final step in ordered)
+            _LeaveApprovalStepRow(
+              step: step,
+              number: request.stepNumberOf(step),
+              isCurrent: step.userId == effectiveCurrentId &&
+                  step.status == LeaveApprovalStatus.pending,
+              isViewer: step.userId == viewerId,
+            ),
+        ],
+      ),
     );
   }
 }
 
+/// A skipped step is intentionally gray — never the pending treatment —
+/// because a rejection means no work will ever be requested from that
+/// approver.
 class _LeaveApprovalStepRow extends StatelessWidget {
   const _LeaveApprovalStepRow({
     required this.step,
     required this.number,
     required this.isCurrent,
-    required this.isLast,
+    required this.isViewer,
   });
 
   final LeaveApprovalStep step;
@@ -553,142 +470,33 @@ class _LeaveApprovalStepRow extends StatelessWidget {
   /// at 0.
   final int number;
   final bool isCurrent;
-  final bool isLast;
+  final bool isViewer;
 
   @override
   Widget build(BuildContext context) {
-    final (icon, foreground, background) = switch (step.status) {
-      LeaveApprovalStatus.approved => (
-          Icons.check_rounded,
-          AppColors.approved,
-          AppColors.approvedBg,
-        ),
-      LeaveApprovalStatus.rejected => (
-          Icons.close_rounded,
-          AppColors.rejected,
-          AppColors.rejectedBg,
-        ),
-      LeaveApprovalStatus.skipped => (
-          Icons.horizontal_rule_rounded,
-          AppColors.text3,
-          AppColors.surface2,
-        ),
-      LeaveApprovalStatus.pending when isCurrent => (
-          Icons.hourglass_top_rounded,
-          AppColors.pendingText,
-          AppColors.pendingBg,
-        ),
-      LeaveApprovalStatus.pending => (
-          Icons.schedule_rounded,
-          AppColors.text3,
-          AppColors.surface2,
-        ),
+    final state = switch (step.status) {
+      LeaveApprovalStatus.approved => SunaaStageState.done,
+      LeaveApprovalStatus.rejected => SunaaStageState.rejected,
+      LeaveApprovalStatus.pending when isCurrent => SunaaStageState.current,
+      _ => SunaaStageState.waiting,
     };
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 32,
-            child: Column(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: background,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isCurrent ? AppColors.pending : foreground,
-                      width: isCurrent ? 2 : 1,
-                    ),
-                  ),
-                  child: Icon(icon, size: 16, color: foreground),
-                ),
-                if (!isLast)
-                  Expanded(
-                    child: Container(
-                      width: 2,
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      color: AppColors.border,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Container(
-              margin: EdgeInsets.only(bottom: isLast ? 0 : 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppColors.rLg),
-                border: Border.all(
-                  color: isCurrent ? AppColors.pending : AppColors.border,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          step.userName,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.text,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: background,
-                          borderRadius: BorderRadius.circular(AppColors.rSm),
-                        ),
-                        child: Text(
-                          step.status.arabicLabel,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: foreground,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    isCurrent ? 'الخطوة $number · الدور الحالي' : 'الخطوة $number',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color:
-                          isCurrent ? AppColors.pendingText : AppColors.text3,
-                      fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  if (step.reviewedAt != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      DateFormat('yyyy/MM/dd · HH:mm').format(step.reviewedAt!),
-                      style: const TextStyle(
-                        fontSize: 10,
-                        color: AppColors.text3,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    final reviewed = step.reviewedAt == null
+        ? null
+        : DateFormat('yyyy/MM/dd · HH:mm', 'en').format(step.reviewedAt!);
+    final label = isCurrent
+        ? (isViewer ? 'المعتمد الحالي · دورك الآن' : 'المعتمد الحالي')
+        : step.status.arabicLabel;
+    return SunaaStageRow(
+      key: ValueKey('leave-step-${step.userId}'),
+      index: number,
+      title: step.userName,
+      subtitle: reviewed == null ? label : '$label · $reviewed',
+      state: state,
+      subtitleColor: state == SunaaStageState.rejected
+          ? AppColors.rejected
+          : isCurrent
+              ? AppColors.pendingText
+              : null,
     );
   }
 }
@@ -704,54 +512,32 @@ class _WaitingActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = currentApproverName;
-    return Container(
+    return SunaaActionBar(
       key: const Key('leave-waiting-action-bar'),
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border)),
-        boxShadow: AppColors.shActionBar,
+      top: Text(
+        name == null
+            ? 'لم يحن دورك بعد. ستتاح الإجراءات عند وصول الطلب إليك.'
+            : 'بانتظار موافقة $name. ستتاح الإجراءات عند وصول الطلب إليك.',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          color: AppColors.text2,
+          fontWeight: FontWeight.w600,
+        ),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            name == null
-                ? 'لم يحن دورك بعد. ستتاح الإجراءات عند وصول الطلب إليك.'
-                : 'بانتظار موافقة $name. ستتاح الإجراءات عند وصول الطلب إليك.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 12,
-              color: AppColors.text2,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('leave-reject-button-disabled'),
-                  onPressed: null,
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  label: const Text('رفض'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton.icon(
-                  key: const Key('leave-approve-button-disabled'),
-                  onPressed: null,
-                  icon: const Icon(Icons.check_rounded, size: 20),
-                  label: const Text('اعتماد'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      children: const [
+        SunaaButton(
+          key: Key('leave-approve-button-disabled'),
+          label: 'اعتماد الطلب',
+          icon: Icons.check_rounded,
+          onPressed: null,
+        ),
+        SunaaButton.danger(
+          key: Key('leave-reject-button-disabled'),
+          label: 'رفض',
+          onPressed: null,
+        ),
+      ],
     );
   }
 }
@@ -769,13 +555,13 @@ class _ExcuseBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.accentTint,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.accent.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.assignment_ind_outlined,
+          Icon(Icons.assignment_ind_outlined,
               size: 20, color: AppColors.accent),
           const SizedBox(width: 10),
           Expanded(
@@ -798,37 +584,10 @@ class _ExcuseBanner extends StatelessWidget {
   }
 }
 
-class _InfoRow extends StatelessWidget {
-  const _InfoRow(
-      {required this.icon, required this.label, required this.value});
+const _months = [
+  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+];
 
-  final IconData icon;
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: AppColors.text3),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: AppTheme.bodyS(color: AppColors.text2),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.end,
-              style: AppTheme.label(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+String _shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
+String _longDate(DateTime d) => '${_shortDate(d)} ${d.year}';

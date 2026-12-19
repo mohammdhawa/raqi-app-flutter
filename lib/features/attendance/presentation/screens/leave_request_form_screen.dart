@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -14,7 +13,8 @@ import '../../../auth/presentation/widgets/direct_manager_card.dart';
 import '../../data/leave_repository.dart';
 import '../../domain/leave.dart';
 import '../providers/leave_providers.dart';
-import '../widgets/leave_section_header.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 
 /// Mirrors `StoreLeaveRequest::MAX_APPROVERS`. Named once so the disabled add
 /// button, the submit guard, the over-limit message and the hint text cannot
@@ -146,12 +146,8 @@ class _LeaveRequestFormScreenState
       ref.invalidate(leaveTypesProvider);
       return;
     }
-    final selected = await showModalBottomSheet<LeaveType>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
-      ),
+    final selected = await showSunaaSheet<LeaveType>(
+      context,
       builder: (_) => _LeaveTypePickerSheet(
         types: types,
         selectedId: _leaveType?.id,
@@ -343,9 +339,9 @@ class _LeaveRequestFormScreenState
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           backgroundColor: AppColors.approved,
-          content: Text('تم إرسال طلب الإجازة بنجاح — بدأت سلسلة الموافقة.'),
+          content: const Text('تم إرسال طلب الإجازة بنجاح — بدأت سلسلة الموافقة.'),
         ),
       );
       context.pop();
@@ -407,7 +403,6 @@ class _LeaveRequestFormScreenState
 
   @override
   Widget build(BuildContext context) {
-    final df = DateFormat('yyyy/MM/dd');
     final balance = ref.watch(leaveBalanceProvider).valueOrNull;
     // Watched (not just read) so the picker and its hint rebuild when the
     // vocabulary loads, fails, or is refetched after a rejected type.
@@ -428,359 +423,207 @@ class _LeaveRequestFormScreenState
         balance != null &&
         requested != null &&
         requested > balance.remainingDays;
+    final typeError = _fieldErrors?['leave_type']?.first ??
+        _fieldErrors?['leave_type_id']?.first;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
+    // The consequence the employee actually cares about: whether these days
+    // come out of their balance. Read off the type, never off its name.
+    final validSpan = requested != null && !hasNoWorkingDays;
+    final String? impact = _leaveType == null
+        ? null
+        : !_leaveType!.deductsBalance
+            ? 'لا تُخصم من الرصيد'
+            : (validSpan && balance != null)
+                ? '${balance.remainingDays} ← '
+                    '${_daysLabel((balance.remainingDays - requested).clamp(0, 1 << 30))}'
+                : 'تُخصم من الرصيد';
+
+    return SunaaPushedPage(
+      context: 'الإجازات',
+      title: 'طلب إجازة جديد',
+      subtitle: 'حدّد نوع الإجازة والفترة المطلوبة.',
+      bottomBar: SunaaActionBar(
         children: [
-          _Header(),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 120),
-              children: [
-                // ── Dates ──
-                const LeaveSectionHeader(
-                  icon: Icons.date_range_outlined,
-                  label: 'فترة الإجازة',
-                  required: true,
-                ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _DateField(
-                        label: 'من',
-                        value:
-                            _startDate == null ? null : df.format(_startDate!),
-                        onTap: () => _pickDate(isStart: true),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _DateField(
-                        label: 'إلى',
-                        value: _endDate == null ? null : df.format(_endDate!),
-                        onTap: () => _pickDate(isStart: false),
-                      ),
-                    ),
-                  ],
-                ),
-                if (requested != null && !hasNoWorkingDays) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'أيام العمل المحسوبة: $requested ${requested == 1 ? "يوم" : "أيام"} '
-                    '(تُحتسب جميع أيام الفترة المحددة)',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.text2,
-                      fontWeight: FontWeight.w600,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
-                if (hasNoWorkingDays) ...[
-                  const SizedBox(height: 10),
-                  const _WarningBanner(
-                    text: 'الفترة المحددة لا تتضمن أي يوم عمل. '
-                        'اختر فترة تشمل يوم عمل واحداً على الأقل.',
-                  ),
-                ],
-                if (exceedsBalance) ...[
-                  const SizedBox(height: 10),
-                  _WarningBanner(
-                    text:
-                        'المدة المطلوبة ($requested يوم) تتجاوز رصيدك المتبقي '
-                        '(${balance.remainingDays} يوم). يمكنك المتابعة، لكن قد '
-                        'يرفض الطلب من قبل النظام.',
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-
-                // ── Leave type ──
-                const LeaveSectionHeader(
-                  icon: Icons.label_outline,
-                  label: 'نوع الإجازة',
-                  required: true,
-                ),
-                _LeaveTypeField(
-                  type: _leaveType,
-                  enabled: typesAsync.valueOrNull?.isNotEmpty ?? false,
-                  onTap: _pickLeaveType,
-                ),
-                _LeaveTypeHint(
-                  errorText: _fieldErrors?['leave_type']?.first ??
-                      _fieldErrors?['leave_type_id']?.first,
-                ),
-                // The consequence the employee actually cares about: whether
-                // these days come out of their balance. Read off the type,
-                // never off its name.
-                if (_leaveType != null) ...[
-                  const SizedBox(height: 10),
-                  _BalanceImpactBanner(
-                    deducts: _leaveType!.deductsBalance,
-                    days: hasNoWorkingDays ? null : requested,
-                  ),
-                ],
-
-                const SizedBox(height: 20),
-
-                // ── Reason (required for some types) ──
-                LeaveSectionHeader(
-                  icon: Icons.edit_outlined,
-                  label: _leaveType?.requiresReason == true
-                      ? 'السبب'
-                      : 'السبب (اختياري)',
-                  required: _leaveType?.requiresReason == true,
-                ),
-                _TextField(
-                  controller: _reasonController,
-                  hint: 'اكتب سبب طلب الإجازة…',
-                  multiline: true,
-                  errorText: _fieldErrors?['reason']?.first,
-                ),
-
-                const SizedBox(height: 20),
-
-                // ── Ordered approval chain ──
-                const LeaveSectionHeader(
-                  icon: Icons.verified_user_outlined,
-                  label: 'سلسلة الموافقة',
-                  required: true,
-                ),
-                if (_lockedApprovers.isNotEmpty)
-                  _LockedApprovers(
-                    managers: _lockedApprovers,
-                    errorText: _fieldErrors?['approver_ids']?.first,
-                  )
-                else ...[
-                  _ApproversField(
-                    approvers: _approvers,
-                    fieldErrors: _fieldErrors,
-                    onEdit: _pickApprovers,
-                    onRemove: _removeApprover,
-                    onReorder: _reorderApprovers,
-                  ),
-                  _ManagersHint(
-                    errorText: _fieldErrors?['approver_ids']?.first,
-                  ),
-                  const DirectManagerCard(compact: true),
-                ],
-
-                if (_formError != null) ...[
-                  const SizedBox(height: 16),
-                  _ErrorBanner(text: _formError!),
-                ],
-              ],
-            ),
+          SunaaButton(
+            key: const Key('leave-submit'),
+            label: 'إرسال الطلب',
+            icon: Icons.check_rounded,
+            loading: _isSubmitting,
+            // Disabled with no vocabulary: there is no type to pick, and a
+            // request sent without one would be charged to the balance. The
+            // hint under the picker carries the retry.
+            onPressed: (_isSubmitting || hasNoWorkingDays || _typesUnavailable)
+                ? null
+                : _submit,
           ),
         ],
       ),
-      bottomNavigationBar: _BottomBar(
-        isSubmitting: _isSubmitting,
-        // Disabled with no vocabulary: there is no type to pick, and a request
-        // sent without one would be charged to the balance. The hint under the
-        // picker carries the retry.
-        onSubmit: (_isSubmitting || hasNoWorkingDays || _typesUnavailable)
-            ? null
-            : _submit,
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  HEADER
-// ═══════════════════════════════════════════════════════════════════════
-
-class _Header extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 14),
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Row(
-        children: [
-          const Spacer(),
-          const Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'طلب إجازة جديد',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                ),
-              ),
-              SizedBox(height: 2),
-              Text(
-                'تُطلب الموافقات بالترتيب الذي تحدده',
-                style: TextStyle(fontSize: 11, color: AppColors.textOnDark2),
-              ),
-            ],
-          ),
-          const Spacer(),
-          GestureDetector(
-            onTap: () => context.pop(),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Icon(Icons.chevron_right,
-                  color: Colors.white, size: 24),
+      children: [
+        // ── Leave type ──
+        SunaaField(
+          label: 'نوع الإجازة',
+          child: Opacity(
+            // Reads as unavailable while the vocabulary is loading or after
+            // it failed, instead of opening an empty sheet.
+            opacity: (typesAsync.valueOrNull?.isNotEmpty ?? false) ? 1 : 0.6,
+            child: SunaaControl(
+              key: const Key('leave-type-field'),
+              text: _leaveType?.label ?? 'اختر نوع الإجازة',
+              placeholder: _leaveType == null,
+              icon: Icons.keyboard_arrow_down_rounded,
+              error: typeError != null,
+              onTap: _pickLeaveType,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  FIELDS
-// ═══════════════════════════════════════════════════════════════════════
-
-class _DateField extends StatelessWidget {
-  const _DateField(
-      {required this.label, required this.value, required this.onTap});
-
-  final String label;
-  final String? value;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppColors.rLg),
-          border: Border.all(color: AppColors.border, width: 1.5),
         ),
-        child: Row(
+        _LeaveTypeHint(errorText: typeError),
+
+        // ── Dates ──
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(Icons.calendar_today_outlined,
-                size: 16, color: AppColors.primary),
-            const SizedBox(width: 8),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label,
-                      style: const TextStyle(
-                          fontSize: 11, color: AppColors.text3)),
-                  const SizedBox(height: 2),
-                  Text(
-                    value ?? 'اختر التاريخ',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: value == null ? AppColors.text3 : AppColors.text,
-                    ),
-                  ),
-                ],
+              child: SunaaField(
+                label: 'من تاريخ',
+                child: SunaaControl(
+                  key: const Key('leave-start-date'),
+                  text: _startDate == null
+                      ? 'اختر التاريخ'
+                      : _arabicDate(_startDate!),
+                  placeholder: _startDate == null,
+                  icon: Icons.calendar_month_outlined,
+                  onTap: () => _pickDate(isStart: true),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SunaaField(
+                label: 'إلى تاريخ',
+                child: SunaaControl(
+                  key: const Key('leave-end-date'),
+                  text: _endDate == null
+                      ? 'اختر التاريخ'
+                      : _arabicDate(_endDate!),
+                  placeholder: _endDate == null,
+                  icon: Icons.calendar_month_outlined,
+                  onTap: () => _pickDate(isStart: false),
+                ),
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _TextField extends StatelessWidget {
-  const _TextField({
-    required this.controller,
-    this.hint,
-    this.multiline = false,
-    this.errorText,
-  });
-
-  final TextEditingController controller;
-  final String? hint;
-  final bool multiline;
-  final String? errorText;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      maxLines: multiline ? null : 1,
-      minLines: multiline ? 3 : 1,
-      style: const TextStyle(fontSize: 14, color: AppColors.text),
-      decoration: InputDecoration(
-        hintText: hint,
-        errorText: errorText,
-        hintStyle: const TextStyle(fontSize: 13, color: AppColors.text3),
-        filled: true,
-        fillColor: AppColors.surface,
-      ),
-    );
-  }
-}
-
-/// The leave-type picker trigger. Mirrors [_ApproversField] — the type is a
-/// choice from a server-owned list, not free text, so it reads as a picker.
-class _LeaveTypeField extends StatelessWidget {
-  const _LeaveTypeField({
-    required this.type,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final LeaveType? type;
-
-  /// False while the vocabulary is loading or after it failed to load — the
-  /// field then reads as unavailable instead of opening an empty sheet.
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.6,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppColors.rLg),
-            border: Border.all(color: AppColors.border, width: 1.5),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                type == null ? Icons.label_outline : Icons.label,
-                size: 20,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  type?.label ?? 'اختر نوع الإجازة',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: type == null ? AppColors.text3 : AppColors.text,
+        if (validSpan || impact != null) ...[
+          const SizedBox(height: 12),
+          SunaaPaddedCard(
+            key: const Key('leave-summary'),
+            child: Column(
+              children: [
+                if (validSpan)
+                  SunaaKeyValue(
+                    label: 'أيام العمل المحسوبة',
+                    value: _daysLabel(requested),
+                    last: impact == null,
                   ),
-                ),
-              ),
-              const Icon(Icons.unfold_more_rounded,
-                  size: 20, color: AppColors.text3),
-            ],
+                if (impact != null)
+                  SunaaKeyValue(label: 'أثر الرصيد', value: impact, last: true),
+              ],
+            ),
+          ),
+        ],
+        if (hasNoWorkingDays) ...[
+          const SizedBox(height: 10),
+          const _WarningBanner(
+            text: 'الفترة المحددة لا تتضمن أي يوم عمل. '
+                'اختر فترة تشمل يوم عمل واحداً على الأقل.',
+          ),
+        ],
+        if (exceedsBalance) ...[
+          const SizedBox(height: 10),
+          _WarningBanner(
+            text: 'المدة المطلوبة ($requested يوم) تتجاوز رصيدك المتبقي '
+                '(${balance.remainingDays} يوم). يمكنك المتابعة، لكن قد '
+                'يرفض الطلب من قبل النظام.',
+          ),
+        ],
+
+        // ── Reason (required for some types) ──
+        SunaaField(
+          label:
+              _leaveType?.requiresReason == true ? 'السبب' : 'السبب (اختياري)',
+          top: 16,
+          child: TextField(
+            key: const Key('leave-reason'),
+            controller: _reasonController,
+            minLines: 1,
+            maxLines: 5,
+            decoration: InputDecoration(
+              hintText: 'اكتب سبب طلب الإجازة…',
+              errorText: _fieldErrors?['reason']?.first,
+            ),
           ),
         ),
-      ),
+
+        // ── Ordered approval chain ──
+        const SunaaSubhead('سلسلة الموافقة', meta: 'حسب الترتيب', top: 18),
+        if (_lockedApprovers.isNotEmpty)
+          _LockedApprovers(
+            managers: _lockedApprovers,
+            errorText: _fieldErrors?['approver_ids']?.first,
+          )
+        else ...[
+          _ApproversField(
+            approvers: _approvers,
+            fieldErrors: _fieldErrors,
+            onEdit: _pickApprovers,
+            onRemove: _removeApprover,
+            onReorder: _reorderApprovers,
+          ),
+          _ManagersHint(
+            errorText: _fieldErrors?['approver_ids']?.first,
+          ),
+          const SizedBox(height: 10),
+          const DirectManagerCard(compact: true),
+        ],
+
+        if (_formError != null) ...[
+          const SizedBox(height: 16),
+          _ErrorBanner(text: _formError!),
+        ],
+      ],
     );
   }
 }
+
+const _arMonths = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+];
+
+String _arabicDate(DateTime d) =>
+    '${d.day} ${_arMonths[d.month - 1]} ${d.year}';
+
+String _daysLabel(int n) => switch (n) {
+      1 => 'يوم واحد',
+      2 => 'يومان',
+      <= 10 => '$n أيام',
+      _ => '$n يوماً',
+    };
+
+// ═══════════════════════════════════════════════════════════════════════
+//  FIELDS
+// ═══════════════════════════════════════════════════════════════════════
 
 /// Loading / error / validation hint under the type picker — mirrors
 /// [_ManagersHint].
@@ -816,7 +659,7 @@ class _LeaveTypeHint extends ConsumerWidget {
           child: Text(
             '$reason — اضغط لإعادة المحاولة. لا يمكن إرسال الطلب قبل تحديد '
             'نوع الإجازة.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               color: AppColors.rejected,
               fontWeight: FontWeight.w600,
@@ -830,61 +673,6 @@ class _LeaveTypeHint extends ConsumerWidget {
         padding: const EdgeInsets.only(top: 6),
         child: Text(text, style: TextStyle(fontSize: 12, color: color)),
       );
-}
-
-/// States, in one line, whether the selected type costs balance days — the
-/// single thing the employee needs to know before submitting.
-class _BalanceImpactBanner extends StatelessWidget {
-  const _BalanceImpactBanner({required this.deducts, this.days});
-
-  final bool deducts;
-
-  /// The working-day count, when a valid span is picked.
-  final int? days;
-
-  @override
-  Widget build(BuildContext context) {
-    final (text, color, bg, icon) = deducts
-        ? (
-            days == null
-                ? 'ستُخصم أيام هذه الإجازة من رصيدك.'
-                : 'ستُخصم $days ${days == 1 ? "يوم" : "أيام"} من رصيدك.',
-            AppColors.pendingText,
-            AppColors.pendingBg,
-            Icons.remove_circle_outline,
-          )
-        : (
-            'لا تُخصم هذه الإجازة من رصيدك.',
-            AppColors.approvedText,
-            AppColors.approvedBg,
-            Icons.verified_outlined,
-          );
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: 12,
-                color: color,
-                fontWeight: FontWeight.w700,
-                height: 1.5,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Ordered selection shown inline so the employee sees the decision order
@@ -918,25 +706,28 @@ class _ApproversField extends StatelessWidget {
         if (approvers.isNotEmpty)
           ReorderableApproverList(
             itemCount: approvers.length,
-            itemKey: (index) => ValueKey('leave-approver-${approvers[index].id}'),
+            itemKey: (index) =>
+                ValueKey('leave-approver-${approvers[index].id}'),
             onReorder: onReorder,
             itemBuilder: (context, index, reorder) {
               final approver = approvers[index];
               final rowError = fieldErrors?['approver_ids.$index']?.first;
-              // Laid out to match the documents form's approver row exactly —
-              // same card, same control order, same sizes and colours. The two
-              // screens ask for the same thing and sat side by side looking
-              // like different products. The only addition is the per-row 422,
-              // which the document form has no equivalent of.
+              final unit = [
+                if (approver.sectionName?.isNotEmpty ?? false)
+                  approver.sectionName!,
+                if (approver.departmentName?.isNotEmpty ?? false)
+                  approver.departmentName!,
+              ].join(' · ');
               return Container(
                 margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 6, 10),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(4),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color:
-                        rowError == null ? AppColors.border : AppColors.rejected,
+                    color: rowError == null
+                        ? AppColors.border
+                        : AppColors.rejected,
                     width: rowError == null ? 1 : 1.5,
                   ),
                 ),
@@ -945,84 +736,57 @@ class _ApproversField extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        reorder.handle(
-                          const Icon(
-                            Icons.drag_handle,
-                            size: 20,
-                            color: AppColors.text3,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: const BoxDecoration(
-                            color: AppColors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            '${index + 1}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
+                        _StepCircle(index + 1),
+                        const SizedBox(width: 11),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
                                 _approverName(approver),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.text,
                                 ),
                               ),
-                              if (approver.departmentName != null &&
-                                  approver.departmentName!.isNotEmpty)
-                                Text(
-                                  'الادارة: ${approver.departmentName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.text2,
-                                  ),
+                              Text(
+                                index == 0
+                                    ? (unit.isEmpty
+                                        ? 'المعتمد الأول'
+                                        : 'المعتمد الأول · $unit')
+                                    : (unit.isEmpty
+                                        ? 'المعتمد التالي'
+                                        : 'المعتمد التالي · $unit'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.text2,
                                 ),
-                              if (approver.sectionName != null &&
-                                  approver.sectionName!.isNotEmpty)
-                                Text(
-                                  'القسم: ${approver.sectionName}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.text2,
-                                  ),
-                                ),
+                              ),
                             ],
                           ),
                         ),
-                        GestureDetector(
-                          key: ValueKey('remove-leave-approver-$index'),
-                          onTap: () => onRemove(index),
-                          child: Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 14,
+                        reorder.handle(
+                          Padding(
+                            padding: const EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.drag_handle,
+                              size: 20,
                               color: AppColors.text3,
                             ),
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('remove-leave-approver-$index'),
+                          tooltip: 'إزالة',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => onRemove(index),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.text3,
                           ),
                         ),
                       ],
@@ -1032,7 +796,7 @@ class _ApproversField extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
                           rowError,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             color: AppColors.rejected,
                             fontWeight: FontWeight.w600,
@@ -1044,29 +808,53 @@ class _ApproversField extends StatelessWidget {
               );
             },
           ),
-        OutlinedButton.icon(
+        SunaaPillButton(
           key: const Key('add-leave-approver'),
           onPressed: onEdit,
-          icon: Icon(
-            approvers.isEmpty
-                ? Icons.person_add_alt_1_outlined
-                : Icons.edit_outlined,
-            size: 19,
-          ),
-          label: Text(
-            approvers.isEmpty ? 'اختيار المعتمدين' : 'تعديل قائمة المعتمدين',
-          ),
+          icon: approvers.isEmpty
+              ? Icons.person_add_alt_1_outlined
+              : Icons.edit_outlined,
+          label:
+              approvers.isEmpty ? 'اختيار المعتمدين' : 'تعديل قائمة المعتمدين',
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
           approvers.isEmpty
               ? 'اختر من 1 إلى $_maxApprovers معتمدين. يبدأ الطلب بالأول ثم '
                   'ينتقل بالترتيب.'
               : '${approvers.length} من $_maxApprovers — اسحب المقبض لتغيير '
                   'ترتيب الموافقة.',
-          style: const TextStyle(fontSize: 11, color: AppColors.text2),
+          style: TextStyle(fontSize: 11, color: AppColors.text2),
         ),
       ],
+    );
+  }
+}
+
+/// The sage numbered circle of a chain step.
+class _StepCircle extends StatelessWidget {
+  const _StepCircle(this.number);
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 30,
+      height: 30,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: AppColors.sage,
+        shape: BoxShape.circle,
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          color: AppColors.sageText,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }
@@ -1089,85 +877,67 @@ class _LockedApprovers extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (index, manager) in managers.indexed) ...[
-          if (index > 0) const SizedBox(height: 8),
-          _LockedApproverRow(
-            manager: manager,
-            step: index + 1,
-            hasError: errorText != null,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: errorText != null ? AppColors.rejected : AppColors.border,
+              width: errorText != null ? 1.5 : 1,
+            ),
           ),
-        ],
-        const SizedBox(height: 6),
-        Text(
-          errorText ?? _explanation,
-          style: TextStyle(
-            fontSize: 11,
-            color: errorText == null ? AppColors.text2 : AppColors.rejected,
-            fontWeight: errorText == null ? FontWeight.normal : FontWeight.w600,
+          child: Column(
+            children: [
+              for (final (index, manager) in managers.indexed)
+                _LockedApproverRow(manager: manager, step: index + 1),
+            ],
           ),
         ),
+        const SizedBox(height: 10),
+        if (errorText != null)
+          Text(
+            errorText!,
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.rejected,
+              fontWeight: FontWeight.w600,
+            ),
+          )
+        else
+          SunaaNote(_explanation),
       ],
     );
   }
 }
 
 class _LockedApproverRow extends StatelessWidget {
-  const _LockedApproverRow({
-    required this.manager,
-    required this.step,
-    required this.hasError,
-  });
+  const _LockedApproverRow({required this.manager, required this.step});
 
   final DirectManager manager;
   final int step;
-  final bool hasError;
 
   @override
   Widget build(BuildContext context) {
     final unit = manager.unitName;
-    final subtitle = unit == null ||
-            unit.isEmpty ||
-            manager.unitType == 'general_management'
-        ? manager.title
-        : '${manager.title} · $unit';
-    return Container(
+    final subtitle =
+        unit == null || unit.isEmpty || manager.unitType == 'general_management'
+            ? manager.title
+            : '${manager.title} · $unit';
+    return Padding(
       key: ValueKey('leave-approver-${manager.id}'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(
-          color: hasError ? AppColors.rejected : AppColors.border,
-          width: hasError ? 1.5 : 1,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: const BoxDecoration(
-              color: AppColors.primary,
-              shape: BoxShape.circle,
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              '$step',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
+          _StepCircle(step),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   manager.name,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: AppColors.text,
@@ -1177,7 +947,7 @@ class _LockedApproverRow extends StatelessWidget {
                   subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     color: AppColors.text2,
                   ),
@@ -1185,7 +955,7 @@ class _LockedApproverRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.lock_outline, size: 18, color: AppColors.text3),
+          Icon(Icons.lock_outline, size: 17, color: AppColors.text3),
         ],
       ),
     );
@@ -1224,7 +994,7 @@ class _ManagersHint extends ConsumerWidget {
         padding: const EdgeInsets.only(top: 6),
         child: GestureDetector(
           onTap: () => ref.invalidate(leaveManagersProvider),
-          child: const Text(
+          child: Text(
             'تعذّر تحميل المدراء — اضغط لإعادة المحاولة.',
             style: TextStyle(
               fontSize: 12,
@@ -1259,71 +1029,38 @@ class _LeaveTypePickerSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const SizedBox(height: 12),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                'اختر نوع الإجازة',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.text,
+    return SunaaSheet(
+      title: 'نوع الإجازة',
+      subtitle: 'اختر النوع المناسب لطلبك.',
+      children: [
+        SunaaCardList(
+          children: [
+            for (final t in types)
+              SunaaRow(
+                key: ValueKey('leave-type-${t.id}'),
+                title: t.label,
+                subtitle: [
+                  t.deductsBalance
+                      ? 'تُخصم من رصيدك السنوي'
+                      : 'لا تُخصم من رصيد الإجازة السنوية',
+                  if (t.requiresReason) 'يتطلب توضيح السبب',
+                ].join(' · '),
+                leading: SunaaRowIcon(
+                  t.deductsBalance
+                      ? Icons.calendar_month_outlined
+                      : Icons.verified_user_outlined,
+                  tint: t.deductsBalance ? SunaaTint.sage : SunaaTint.sky,
                 ),
+                trailing: t.id == selectedId
+                    ? Icon(Icons.check_rounded,
+                        size: 20, color: AppColors.primary)
+                    : const SunaaChevron(),
+                onTap: () => Navigator.pop(context, t),
               ),
-            ),
-          ),
-          Flexible(
-            child: ListView.separated(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              itemCount: types.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
-              itemBuilder: (context, index) {
-                final t = types[index];
-                final selected = t.id == selectedId;
-                return ListTile(
-                  onTap: () => Navigator.pop(context, t),
-                  leading: Icon(
-                    t.deductsBalance
-                        ? Icons.remove_circle_outline
-                        : Icons.verified_outlined,
-                    color: t.deductsBalance
-                        ? AppColors.pendingText
-                        : AppColors.approved,
-                  ),
-                  title: Text(
-                    t.label,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    t.deductsBalance ? 'تُخصم من الرصيد' : 'لا تُخصم من الرصيد',
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                  trailing: selected
-                      ? const Icon(Icons.check_circle,
-                          color: AppColors.approved)
-                      : null,
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        SizedBox(height: 20 + MediaQuery.viewPaddingOf(context).bottom),
+      ],
     );
   }
 }
@@ -1342,19 +1079,18 @@ class _WarningBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.pendingBg,
-        borderRadius: BorderRadius.circular(AppColors.rLg),
-        border: Border.all(color: AppColors.pending.withValues(alpha: 0.4)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded,
+          Icon(Icons.warning_amber_rounded,
               size: 20, color: AppColors.pendingText),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.pendingText,
                 fontWeight: FontWeight.w600,
@@ -1378,18 +1114,17 @@ class _ErrorBanner extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.rejectedBg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.rejected.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, size: 20, color: AppColors.rejected),
+          Icon(Icons.error_outline, size: 20, color: AppColors.rejected),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 color: AppColors.rejected,
                 fontWeight: FontWeight.w600,
@@ -1398,63 +1133,6 @@ class _ErrorBanner extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({required this.isSubmitting, required this.onSubmit});
-
-  final bool isSubmitting;
-  final VoidCallback? onSubmit;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-          16, 12, 16, 12 + MediaQuery.of(context).padding.bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
-        boxShadow: AppColors.shActionBar,
-      ),
-      child: SizedBox(
-        height: 48,
-        child: ElevatedButton(
-          onPressed: onSubmit,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.primary,
-            disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppColors.rLg),
-            ),
-            elevation: 0,
-          ),
-          child: isSubmitting
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white),
-                )
-              : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.send_outlined, color: Colors.white, size: 20),
-                    SizedBox(width: 8),
-                    Text(
-                      'إرسال الطلب',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-        ),
       ),
     );
   }

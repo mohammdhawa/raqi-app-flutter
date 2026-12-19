@@ -23,7 +23,11 @@ import '../providers/notifications_controller.dart';
 /// Watching [unreadCountProvider] here — rather than in the parent header —
 /// keeps rebuilds scoped to the badge when the count changes.
 class NotificationBellIcon extends ConsumerWidget {
-  const NotificationBellIcon({super.key});
+  const NotificationBellIcon({super.key, this.onLight = false});
+
+  /// The redesign's light headers: a white, hairline-bordered button with
+  /// an ink bell and a gold count.
+  final bool onLight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,12 +45,15 @@ class NotificationBellIcon extends ConsumerWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(4),
+                color: onLight
+                    ? AppColors.surface
+                    : Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(onLight ? 12 : 4),
+                border: onLight ? Border.all(color: AppColors.border) : null,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.notifications_outlined,
-                color: Colors.white,
+                color: onLight ? AppColors.text : Colors.white,
                 size: 20,
               ),
             ),
@@ -60,10 +67,10 @@ class NotificationBellIcon extends ConsumerWidget {
                     vertical: 1,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.rejected,
+                    color: onLight ? const Color(0xFFE7CA88) : AppColors.rejected,
                     borderRadius: BorderRadius.circular(AppColors.pill),
                     border: Border.all(
-                      color: AppColors.primary,
+                      color: onLight ? AppColors.surface : AppColors.primary,
                       width: 1.5,
                     ),
                   ),
@@ -74,8 +81,8 @@ class NotificationBellIcon extends ConsumerWidget {
                   child: Center(
                     child: Text(
                       count > 99 ? '99+' : '$count',
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: onLight ? const Color(0xFF453923) : Colors.white,
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
                       ),

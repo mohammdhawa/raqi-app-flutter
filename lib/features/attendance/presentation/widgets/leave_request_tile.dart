@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/leave.dart';
@@ -30,7 +29,6 @@ class LeaveRequestTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final df = DateFormat('yyyy/MM/dd');
     // An excuse has no approving manager — HR filed it already approved, on
     // the employee's behalf. Naming the (null) approver "المعتمد" made a row
     // the employee never submitted look like an ordinary request of theirs.
@@ -52,129 +50,94 @@ class LeaveRequestTile extends ConsumerWidget {
         : ref.watch(leaveTypeByIdProvider(request.leaveTypeId))?.label;
     final chainProgress = _chainProgressLabel(request);
 
+    final range = request.startDate == request.endDate
+        ? _shortDate(request.startDate)
+        : '${_shortDate(request.startDate)} — ${_shortDate(request.endDate)}';
+
     return InkWell(
+      key: ValueKey('leave-request-${request.id}'),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppColors.r2xl),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppColors.r2xl),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 12, 12),
+        child: Row(
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Icon(
-                    isExcuse
-                        ? Icons.assignment_turned_in_outlined
-                        : Icons.event_available_outlined,
-                    color: AppColors.primary,
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${df.format(request.startDate)} — ${df.format(request.endDate)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              _daysLabel(request.days) +
-                                  (typeLabel != null ? ' · $typeLabel' : ''),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.text2,
-                              ),
-                            ),
-                          ),
-                          if (!request.deductsBalance) ...[
-                            const SizedBox(width: 6),
-                            const _NonDeductingBadge(),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                LeaveStatusChip(status: request.status),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Icon(counterpartIcon, size: 14, color: AppColors.text3),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    counterpartLabel,
-                    maxLines: 1,
+            _DateTile(date: request.startDate, excuse: isExcuse),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      if (typeLabel != null) typeLabel,
+                      _daysLabel(request.days),
+                    ].join(' · '),
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.text2,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.text,
                     ),
                   ),
-                ),
-                const Icon(
-                  Icons.chevron_left_rounded,
-                  size: 20,
-                  color: AppColors.text3,
-                ),
-              ],
-            ),
-            if (chainProgress != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Icon(
-                    Icons.account_tree_outlined,
-                    size: 14,
-                    color: AppColors.pendingText,
+                  const SizedBox(height: 2),
+                  Text(
+                    range,
+                    style: TextStyle(fontSize: 11.5, color: AppColors.text2),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
+                  Row(
+                    children: [
+                      Icon(counterpartIcon, size: 13, color: AppColors.text3),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          showRequester || isExcuse
+                              ? counterpartLabel
+                              : 'لدى $counterpartLabel',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.text2,
+                          ),
+                        ),
+                      ),
+                      if (!request.deductsBalance) ...[
+                        const SizedBox(width: 6),
+                        const _NonDeductingBadge(),
+                      ],
+                    ],
+                  ),
+                  if (chainProgress != null) ...[
+                    const SizedBox(height: 3),
+                    Text(
                       chainProgress,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
                         color: AppColors.pendingText,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
+                  ],
                 ],
               ),
-            ],
+            ),
+            const SizedBox(width: 8),
+            LeaveStatusChip(status: request.status),
           ],
         ),
       ),
     );
   }
+
+  static const _months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  static String _shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}';
 
   String _daysLabel(int days) {
     if (days == 1) return 'يوم واحد';
@@ -208,6 +171,57 @@ class LeaveRequestTile extends ConsumerWidget {
 /// Marks a row whose days were NOT charged to the annual balance. Driven by
 /// the snapshot the request carries, so a type whose policy changed later
 /// still reads the way it was actually charged.
+/// The calendar-leaf date: month on a sage band, the day below in Latin
+/// digits.
+class _DateTile extends StatelessWidget {
+  const _DateTile({required this.date, required this.excuse});
+
+  final DateTime date;
+  final bool excuse;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 40,
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            color: excuse ? AppColors.accentSoft : AppColors.sage,
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            child: Text(
+              LeaveRequestTile._months[date.month - 1],
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(fontSize: 8.5, color: AppColors.text2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Text(
+              date.day.toString().padLeft(2, '0'),
+              style: TextStyle(
+                fontFamily: 'Inter',
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.text,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NonDeductingBadge extends StatelessWidget {
   const _NonDeductingBadge();
 
@@ -219,7 +233,7 @@ class _NonDeductingBadge extends StatelessWidget {
         color: AppColors.approvedBg,
         borderRadius: BorderRadius.circular(AppColors.rSm),
       ),
-      child: const Text(
+      child: Text(
         'لا تُخصم',
         style: TextStyle(
           fontSize: 10,

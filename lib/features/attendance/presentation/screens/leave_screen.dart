@@ -4,7 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../domain/leave.dart';
 import '../providers/leave_providers.dart';
@@ -49,97 +50,78 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen>
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final isManager = user?.isManager ?? false;
-    final topPadding = MediaQuery.of(context).padding.top;
+    final approvals = isManager ? ref.watch(leaveApprovalsProvider) : null;
+    final pendingCount = approvals == null
+        ? 0
+        : approvals.requests.where((r) => r.isPending).length;
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      body: Column(
-        children: [
-          _Header(
-            topPadding: topPadding,
-            tabController: isManager ? _tabController : null,
-          ),
-          Expanded(
-            child: isManager
-                ? TabBarView(
-                    controller: _tabController,
-                    children: const [
-                      _MyRequestsTab(),
-                      _ApprovalsTab(),
-                    ],
-                  )
-                : const _MyRequestsTab(),
-          ),
-        ],
-      ),
-      // Anyone may submit a leave request; the backend authorizes by role.
-      // (The approvals tab above stays manager-only.)
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => context.push('/attendance/leave/new'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add),
-        label: const Text('طلب إجازة'),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════
-//  HEADER
-// ═══════════════════════════════════════════════════════════════════════
-
-class _Header extends StatelessWidget {
-  const _Header({required this.topPadding, this.tabController});
-
-  final double topPadding;
-  final TabController? tabController;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Column(
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(12, topPadding + 10, 12, 12),
-            child: Row(
-              children: [
-                const Spacer(),
-                const Text(
-                  'إدارة الإجازات',
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        // Anyone may submit a leave request; the backend authorizes by role.
+        // (The approvals tab stays manager-only.)
+        bottomNavigationBar: SunaaActionBar(
+          children: [
+            SunaaButton(
+              key: const Key('leave-new'),
+              label: 'طلب إجازة',
+              icon: Icons.add_rounded,
+              onPressed: () => context.push('/attendance/leave/new'),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const SunaaSubnav(context: 'الحساب'),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(19, 6, 19, 0),
+                child: SunaaPageIntro(
+                  title: 'الإجازات',
+                  subtitle: 'رصيدك وطلبات الإجازة',
                 ),
-                const Spacer(),
-                GestureDetector(
-                  onTap: () => context.pop(),
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(4),
+              ),
+              if (isManager)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(19, 14, 19, 0),
+                  child: AnimatedBuilder(
+                    animation: _tabController,
+                    builder: (context, _) => SunaaSegmented<int>(
+                      selected: _tabController.index,
+                      onChanged: (i) => _tabController.animateTo(i),
+                      segments: [
+                        const SunaaSegment<int>(
+                          value: 0,
+                          label: 'طلباتي',
+                          key: Key('leave-tab-mine'),
+                        ),
+                        SunaaSegment<int>(
+                          value: 1,
+                          label: 'بانتظار موافقتي',
+                          count: pendingCount > 0 ? pendingCount : null,
+                          key: const Key('leave-tab-approvals'),
+                        ),
+                      ],
                     ),
-                    child: const Icon(Icons.chevron_right,
-                        color: Colors.white, size: 24),
                   ),
                 ),
-              ],
-            ),
+              Expanded(
+                child: isManager
+                    ? TabBarView(
+                        controller: _tabController,
+                        children: const [
+                          _MyRequestsTab(),
+                          _ApprovalsTab(),
+                        ],
+                      )
+                    : const _MyRequestsTab(),
+              ),
+            ],
           ),
-          if (tabController != null)
-            TabBar(
-              controller: tabController,
-              tabs: const [
-                Tab(text: 'طلباتي'),
-                Tab(text: 'بانتظار موافقتي'),
-              ],
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -159,18 +141,18 @@ class _MyRequestsTab extends ConsumerWidget {
 
     return Column(
       children: [
-        const SizedBox(height: 12),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: LeaveBalanceCard(),
-        ),
-        _FilterChips(
-          selected: state.statusFilter,
-          onChanged: notifier.setStatusFilter,
-        ),
         Expanded(
           child: _LeaveListBody(
             state: state,
+            header: [
+              const SizedBox(height: 14),
+              const LeaveBalanceCard(hero: true),
+              _FilterChips(
+                selected: state.statusFilter,
+                onChanged: notifier.setStatusFilter,
+              ),
+            ],
+            listTitle: 'طلباتي الأخيرة',
             showRequester: false,
             emptyText: 'لا توجد طلبات إجازة.',
             // Pull-to-refresh is also the app's refresh point for the leave
@@ -204,13 +186,17 @@ class _ApprovalsTab extends ConsumerWidget {
 
     return Column(
       children: [
-        _FilterChips(
-          selected: state.statusFilter,
-          onChanged: notifier.setStatusFilter,
-        ),
         Expanded(
           child: _LeaveListBody(
             state: state,
+            header: [
+              const SizedBox(height: 6),
+              _FilterChips(
+                selected: state.statusFilter,
+                onChanged: notifier.setStatusFilter,
+              ),
+            ],
+            listTitle: 'بانتظار قرارك',
             showRequester: true,
             emptyText: 'لا توجد طلبات بانتظار موافقتك.',
             onRefresh: notifier.refresh,
@@ -234,63 +220,18 @@ class _FilterChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: SunaaChipWrap(
         children: [
-          for (final filter in LeaveStatusFilter.values) ...[
-            _Chip(
+          for (final filter in LeaveStatusFilter.values)
+            SunaaChip(
+              key: Key('leave-filter-${filter.name}'),
               label: filter.arabicLabel,
-              isSelected: filter == selected,
+              selected: filter == selected,
               onTap: () => onChanged(filter),
             ),
-            const SizedBox(width: 8),
-          ],
         ],
-      ),
-    );
-  }
-}
-
-class _Chip extends StatelessWidget {
-  const _Chip({
-    required this.label,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.primary : AppColors.surface,
-            borderRadius: BorderRadius.circular(AppColors.rSm),
-            border: Border.all(
-              color: isSelected ? AppColors.primary : AppColors.border,
-            ),
-          ),
-          child: Text(
-            label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
-            ).copyWith(
-              color: isSelected ? Colors.white : AppColors.text2,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -299,6 +240,8 @@ class _Chip extends StatelessWidget {
 class _LeaveListBody extends StatelessWidget {
   const _LeaveListBody({
     required this.state,
+    required this.header,
+    required this.listTitle,
     required this.showRequester,
     required this.emptyText,
     required this.onRefresh,
@@ -306,6 +249,8 @@ class _LeaveListBody extends StatelessWidget {
   });
 
   final LeaveListState state;
+  final List<Widget> header;
+  final String listTitle;
   final bool showRequester;
   final String emptyText;
   final Future<void> Function() onRefresh;
@@ -313,103 +258,68 @@ class _LeaveListBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Widget content;
     if (state.isLoading && state.requests.isEmpty) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+      content = Padding(
+        padding: const EdgeInsets.only(top: 48),
+        child: Center(
+          child: CircularProgressIndicator(color: AppColors.primary),
+        ),
       );
-    }
-
-    if (state.error != null && state.requests.isEmpty) {
-      return _ErrorBody(failure: state.error!, onRetry: onRetry);
+    } else if (state.error != null && state.requests.isEmpty) {
+      content = Padding(
+        padding: const EdgeInsets.only(top: 36),
+        child: SunaaCentreState(
+          icon: Icons.cloud_off_outlined,
+          title: 'تعذّر التحميل',
+          message: arabicMessageFor(state.error!.code,
+              fallback: state.error!.message),
+          tint: SunaaTint.rose,
+          compact: true,
+          action: SunaaButton.outline(
+            label: 'إعادة المحاولة',
+            icon: Icons.refresh_rounded,
+            onPressed: onRetry,
+          ),
+        ),
+      );
+    } else if (state.isEmpty) {
+      content = Padding(
+        padding: const EdgeInsets.only(top: 36),
+        child: SunaaCentreState(
+          icon: Icons.beach_access_outlined,
+          title: emptyText,
+          tint: SunaaTint.sage,
+          compact: true,
+        ),
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SunaaSubhead(listTitle, top: 20),
+          SunaaCardList(
+            children: [
+              for (final r in state.requests)
+                LeaveRequestTile(
+                  request: r,
+                  showRequester: showRequester,
+                  onTap: () =>
+                      context.push('/attendance/leave/requests/${r.id}'),
+                ),
+            ],
+          ),
+        ],
+      );
     }
 
     return RefreshIndicator(
       color: AppColors.primary,
       onRefresh: onRefresh,
-      child: state.isEmpty
-          ? ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                SizedBox(height: MediaQuery.of(context).size.height * 0.18),
-                _EmptyBody(text: emptyText),
-              ],
-            )
-          : ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 96),
-              itemCount: state.requests.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 10),
-              itemBuilder: (context, index) {
-                final r = state.requests[index];
-                return LeaveRequestTile(
-                  request: r,
-                  showRequester: showRequester,
-                  onTap: () =>
-                      context.push('/attendance/leave/requests/${r.id}'),
-                );
-              },
-            ),
-    );
-  }
-}
-
-class _EmptyBody extends StatelessWidget {
-  const _EmptyBody({required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: const Icon(Icons.beach_access_outlined,
-                size: 34, color: AppColors.text3),
-          ),
-          const SizedBox(height: 14),
-          Text(text, style: AppTheme.label(color: AppColors.text2)),
-        ],
-      ),
-    );
-  }
-}
-
-class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({required this.failure, required this.onRetry});
-
-  final ApiFailure failure;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.wifi_off_rounded, size: 52, color: AppColors.text3),
-            const SizedBox(height: 16),
-            Text(
-              arabicMessageFor(failure.code, fallback: failure.message),
-              textAlign: TextAlign.center,
-              style: AppTheme.body(color: AppColors.text2),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('إعادة المحاولة'),
-            ),
-          ],
-        ),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(19, 0, 19, 28),
+        children: [...header, content],
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/errors/api_failure.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
 import '../../data/attendance_repository.dart';
 import '../../domain/attendance_justification.dart';
 import '../providers/attendance_controller.dart';
@@ -78,9 +79,9 @@ class _JustificationFormScreenState
             attachmentName: _attachment?.name,
           );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         backgroundColor: AppColors.approved,
-        content: Text('أُرسل التبرير، وسيصلك إشعار بقرار الموارد البشرية.'),
+        content: const Text('أُرسل التبرير، وسيصلك إشعار بقرار الموارد البشرية.'),
       ));
       // The attempt is now under review; today's screen shows it as such.
       if (ref.exists(attendanceControllerProvider)) {
@@ -104,145 +105,106 @@ class _JustificationFormScreenState
 
   @override
   Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: AppColors.bg,
-        body: Column(
+    return Form(
+      key: _formKey,
+      child: SunaaPushedPage(
+        context: 'سجل الحضور',
+        title: 'إرسال تبرير',
+        subtitle: 'تراجع الموارد البشرية سبب تعذّر تسجيلك، وتعتمد التسجيل '
+            'بوقته الأصلي.',
+        bottomBar: SunaaActionBar(
           children: [
-            const _Header(
-              title: 'إرسال تبرير',
-              subtitle: 'تراجعه الموارد البشرية وتعتمد التسجيل بوقته الأصلي',
-            ),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
-                  children: [
-                    Text('السبب', style: AppTheme.title()),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (key, label) in justificationCategories)
-                          ChoiceChip(
-                            key: Key('justification-category-$key'),
-                            label: Text(label),
-                            selected: _category == key,
-                            onSelected: _sending
-                                ? null
-                                : (_) => setState(() => _category = key),
-                          ),
-                      ],
-                    ),
-                    if (_fieldErrors['category'] case [final first, ...])
-                      _FieldError(first),
-                    const SizedBox(height: 22),
-                    Text('الشرح', style: AppTheme.title()),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      key: const Key('justification-explanation'),
-                      controller: _explanation,
-                      enabled: !_sending,
-                      minLines: 4,
-                      maxLines: 8,
-                      maxLength: justificationExplanationMax,
-                      validator: validateJustificationExplanation,
-                      decoration: InputDecoration(
-                        hintText:
-                            'اشرح أين كنت ولماذا، مثل اسم الجهة أو المهمة.',
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        errorText: _fieldErrors['explanation']?.first,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text('مرفق (اختياري)', style: AppTheme.title()),
-                    const SizedBox(height: 4),
-                    Text('صورة أو ملف PDF حتى 5 ميغابايت، مثل كتاب التكليف.',
-                        style: AppTheme.body(color: AppColors.text3)),
-                    const SizedBox(height: 10),
-                    if (_attachment == null)
-                      OutlinedButton.icon(
-                        key: const Key('justification-attach'),
-                        onPressed: _sending ? null : _pickAttachment,
-                        icon: const Icon(Icons.attach_file),
-                        label: const Text('إرفاق ملف'),
-                      )
-                    else
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.insert_drive_file_outlined,
-                                size: 20, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(_attachment!.name,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.body()),
-                            ),
-                            IconButton(
-                              tooltip: 'إزالة',
-                              onPressed: _sending
-                                  ? null
-                                  : () => setState(() => _attachment = null),
-                              icon: const Icon(Icons.close, size: 18),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (_attachmentError ?? _fieldErrors['attachment']?.first
-                        case final String message)
-                      _FieldError(message),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      Container(
-                        key: const Key('justification-error'),
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: AppColors.rejectedBg,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(_error!,
-                            style:
-                                AppTheme.body(color: AppColors.rejectedText)),
-                      ),
-                    ],
-                    const SizedBox(height: 24),
-                    FilledButton(
-                      key: const Key('justification-submit'),
-                      onPressed: _sending ? null : _submit,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        minimumSize: const Size.fromHeight(48),
-                      ),
-                      child: _sending
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white),
-                            )
-                          : const Text('إرسال التبرير'),
-                    ),
-                  ],
-                ),
-              ),
+            SunaaButton(
+              key: const Key('justification-submit'),
+              label: 'إرسال التبرير',
+              icon: Icons.check_rounded,
+              loading: _sending,
+              onPressed: _sending ? null : _submit,
             ),
           ],
         ),
+        children: [
+          const SunaaSubhead('السبب', top: 18),
+          SunaaChipWrap(
+            children: [
+              for (final (key, label) in justificationCategories)
+                SunaaChip(
+                  key: Key('justification-category-$key'),
+                  label: label,
+                  selected: _category == key,
+                  onTap: _sending
+                      ? null
+                      : () => setState(() => _category = key),
+                ),
+            ],
+          ),
+          if (_fieldErrors['category'] case [final first, ...])
+            _FieldError(first),
+          SunaaField(
+            label: 'الشرح',
+            top: 16,
+            child: TextFormField(
+              key: const Key('justification-explanation'),
+              controller: _explanation,
+              enabled: !_sending,
+              minLines: 3,
+              maxLines: 8,
+              maxLength: justificationExplanationMax,
+              validator: validateJustificationExplanation,
+              decoration: InputDecoration(
+                hintText: 'اشرح أين كنت ولماذا، مثل اسم الجهة أو المهمة.',
+                errorText: _fieldErrors['explanation']?.first,
+              ),
+            ),
+          ),
+          const SunaaSubhead('مرفق (اختياري)', top: 14),
+          SunaaUploadBox(
+            key: const Key('justification-attach'),
+            label: _attachment?.name ?? 'إرفاق صورة أو ملف PDF',
+            icon: _attachment == null
+                ? Icons.attach_file_rounded
+                : Icons.insert_drive_file_outlined,
+            onTap: _sending ? null : _pickAttachment,
+            error: (_attachmentError ?? _fieldErrors['attachment']?.first) !=
+                null,
+            trailing: _attachment == null
+                ? null
+                : IconButton(
+                    tooltip: 'إزالة',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _sending
+                        ? null
+                        : () => setState(() => _attachment = null),
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Text(
+              'صورة أو ملف PDF حتى 5 ميغابايت، مثل كتاب التكليف.',
+              style: TextStyle(fontSize: 11, color: AppColors.text3),
+            ),
+          ),
+          if (_attachmentError ?? _fieldErrors['attachment']?.first
+              case final String message)
+            _FieldError(message),
+          if (_error != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              key: const Key('justification-error'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.rejectedBg,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                    fontSize: 12.5, color: AppColors.rejectedText),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -259,55 +221,4 @@ class _FieldError extends StatelessWidget {
             style: AppTheme.body(color: AppColors.rejected)
                 .copyWith(fontSize: 12)),
       );
-}
-
-/// The green page header the attendance sub-screens share.
-class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.subtitle});
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, topPadding + 10, 16, 14),
-      decoration: const BoxDecoration(color: AppColors.primary),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () => context.pop(),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Icon(Icons.chevron_right,
-                  color: Colors.white, size: 24),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title,
-                    style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white)),
-                const SizedBox(height: 2),
-                Text(subtitle,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppColors.textOnDark2)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

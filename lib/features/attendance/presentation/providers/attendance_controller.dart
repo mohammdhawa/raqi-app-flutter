@@ -15,6 +15,7 @@ import '../../domain/attendance_capture_draft.dart';
 import '../../domain/attendance_geo.dart';
 import '../../domain/attendance_record.dart';
 import '../../domain/attendance_window.dart';
+import '../../domain/open_attempt.dart';
 import '../../domain/pending_attendance_record.dart';
 import '../../domain/today_attendance_item.dart';
 import 'attendance_capture_recovery.dart';
@@ -30,6 +31,7 @@ class AttendanceControllerState {
     this.captureSuccess,
     this.attemptRefusal,
     this.justifiableAttemptId,
+    this.openAttempt,
     this.attendanceContext = AttendanceContext.legacy,
   });
 
@@ -62,6 +64,10 @@ class AttendanceControllerState {
   /// can still be justified — the refusal dialog then offers «إرسال تبرير».
   final int? justifiableAttemptId;
 
+  /// With [attemptRefusal]: the day's open attempt that blocked this one —
+  /// the employee is offered to justify or withdraw it instead.
+  final OpenAttempt? openAttempt;
+
   /// The geographic attendance policy last read from the server.
   final AttendanceContext attendanceContext;
 
@@ -73,6 +79,7 @@ class AttendanceControllerState {
     String? captureSuccess,
     String? attemptRefusal,
     int? justifiableAttemptId,
+    OpenAttempt? openAttempt,
     AttendanceContext? attendanceContext,
     bool clearCaptureError = false,
   }) =>
@@ -90,6 +97,8 @@ class AttendanceControllerState {
         justifiableAttemptId: clearCaptureError
             ? null
             : (justifiableAttemptId ?? this.justifiableAttemptId),
+        openAttempt:
+            clearCaptureError ? null : (openAttempt ?? this.openAttempt),
         attendanceContext: attendanceContext ?? this.attendanceContext,
       );
 }
@@ -427,11 +436,16 @@ class AttendanceController extends StateNotifier<AttendanceControllerState> {
         state = state.copyWith(isCapturing: false, captureSuccess: message);
         unawaited(reload());
         return true;
-      case AttemptRefused(:final message, :final justifiableAttemptId):
+      case AttemptRefused(
+          :final message,
+          :final justifiableAttemptId,
+          :final openAttempt,
+        ):
         state = state.copyWith(
           isCapturing: false,
           attemptRefusal: message,
           justifiableAttemptId: justifiableAttemptId,
+          openAttempt: openAttempt,
         );
         // A rule refusal (e.g. already checked in from another device) can
         // mean today's records here are out of date.

@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -12,16 +11,16 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/app_constants.dart';
 import '../../../../shared/widgets/authed_network_image.dart';
 import '../../../../shared/widgets/state_views.dart';
-import '../../../../shared/widgets/status_chip.dart';
 import '../../../auth/presentation/providers/auth_controller.dart';
 import '../../data/documents_repository.dart';
 import '../../domain/document.dart';
-import '../providers/document_comments_controller.dart';
 import '../providers/document_details_controller.dart';
 import '../providers/documents_list_controller.dart';
 import '../widgets/document_comments_section.dart';
-import '../widgets/workflow_stepper.dart';
 import '../../../../core/storage/token_storage.dart';
+import '../../../../shared/widgets/sunaa_page.dart';
+import '../../../../shared/widgets/sunaa_ui.dart';
+import '../../../requests/presentation/decision_rows.dart';
 
 // ============================================================================
 // ROOT-CAUSE FIX for: '_dependents.isEmpty': is not true (framework.dart:6268)
@@ -105,46 +104,16 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
   }
 
   Future<void> _confirmAndDelete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-        title: const Text(
-          'حذف المستند',
-          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-        ),
-        content: const Text(
-          'هل تريد حذف هذا المستند؟ لا يمكن التراجع عن هذا الإجراء.',
-          style: TextStyle(fontSize: 13, color: AppColors.text2),
-        ),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.text2,
-              side: const BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppColors.rSm),
-              ),
-            ),
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.rejected,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppColors.rSm),
-              ),
-              elevation: 0,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+    final confirmed = await showSunaaConfirmSheet(
+      context,
+      title: 'حذف المستند؟',
+      subtitle: 'هل تريد حذف هذا المستند؟ لا يمكن التراجع عن هذا الإجراء.',
+      confirmLabel: 'حذف المستند',
+      confirmIcon: Icons.delete_outline,
+      danger: true,
+      confirmKey: const ValueKey('document-delete-confirm'),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed == null || !mounted) return;
 
     final controller = ref.read(documentDetailsProvider(documentId).notifier);
     final success = await controller.delete();
@@ -259,98 +228,52 @@ class _DocumentDetailsScreenState extends ConsumerState<DocumentDetailsScreen> {
     final controller = ref.read(documentDetailsProvider(documentId).notifier);
 
     final doc = state.document;
-    final statusLabel = doc != null ? _statusLabel(doc.status) : '';
     final canDelete = _canDelete(doc, user);
 
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        backgroundColor: AppColors.primary,
-        elevation: 0,
-        centerTitle: true,
-        leading: Padding(
-          padding: const EdgeInsets.all(10),
-          child: GestureDetector(
-            onTap: () => Navigator.maybePop(context),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(4),
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: AppColors.bg,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              SunaaSubnav(
+                context: 'المستندات',
+                action: state.isDeleting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : canDelete
+                        ? SunaaSubnavLink(
+                            key: const ValueKey('document-delete'),
+                            label: 'حذف',
+                            onTap: _confirmAndDelete,
+                          )
+                        : null,
               ),
-              child: const Icon(
-                Icons.chevron_right,
-                color: AppColors.textOnDark,
-                size: 22,
+              Expanded(
+                child: _DetailsBody(
+                  state: state,
+                  onRefresh: controller.load,
+                  documentId: documentId,
+                ),
               ),
-            ),
+            ],
           ),
         ),
-        title: Column(
-          children: [
-            const Text(
-              'تفاصيل المستند',
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textOnDark,
-              ),
-            ),
-            if (doc != null)
-              Text(
-                '${doc.documentNumber ?? "DOC-${doc.id}"} · $statusLabel',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.white.withValues(alpha: 0.78),
-                ),
-              ),
-          ],
+        bottomNavigationBar: _ActionBar(
+          document: state.document,
+          currentUser: user,
+          isActing: state.isActing,
+          onApprove: _approve,
+          onReject: _reject,
+          onRequestStamp: _requestStamp,
         ),
-        actions: [
-          if (state.isDeleting)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: Colors.white,
-                ),
-              ),
-            )
-          else if (canDelete)
-            IconButton(
-              icon: const Icon(Icons.delete_outline, color: Colors.white),
-              tooltip: 'حذف المستند',
-              onPressed: _confirmAndDelete,
-            ),
-        ],
-      ),
-      body: _DetailsBody(
-        state: state,
-        onRefresh: controller.load,
-        documentId: documentId,
-      ),
-      bottomNavigationBar: _ActionBar(
-        document: state.document,
-        currentUser: user,
-        isActing: state.isActing,
-        onApprove: _approve,
-        onReject: _reject,
-        onRequestStamp: _requestStamp,
       ),
     );
-  }
-
-  String _statusLabel(DocumentStatus status) {
-    return switch (status) {
-      DocumentStatus.pending => 'قيد الانتظار',
-      DocumentStatus.approved => 'معتمد',
-      DocumentStatus.rejected => 'مرفوض',
-      _ => '',
-    };
   }
 }
 
@@ -382,17 +305,6 @@ class _DetailsBodyState extends State<_DetailsBody> {
     super.dispose();
   }
 
-  void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -431,250 +343,126 @@ class _DetailsBodyState extends State<_DetailsBody> {
       onRefresh: widget.onRefresh,
       child: ListView(
         controller: _scrollController,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.fromLTRB(19, 6, 19, 28),
         children: [
-          _Header(document: doc),
-          const SizedBox(height: 16),
-          // ONE file card, stamped or not. There used to be a second
-          // "النسخة المختومة" card below this one, but `GET /documents/{id}/file`
-          // serves `stamped_file_path` whenever it exists — so once a document
-          // was stamped both cards previewed, downloaded and shared the exact
-          // same PDF, differing only in the filename they suggested. The card
-          // below now says which version it is holding.
-          _FilePreviewCard(document: doc),
-          if (doc.attachments.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            _AttachmentsCard(
-              documentId: doc.id,
-              attachments: doc.attachments,
-            ),
-          ],
-          const SizedBox(height: 16),
-          _WorkflowCard(document: doc),
-          const SizedBox(height: 16),
-          _LogsCard(logs: doc.logs),
-          const SizedBox(height: 16),
-          DocumentCommentsSection(
-            documentId: widget.documentId,
-            onScrollToBottom: _scrollToBottom,
+          SunaaPageIntro(
+            title: doc.title,
+            subtitle: [
+              'من ${doc.creator.name}',
+              if ((doc.creator.departmentName ?? '').isNotEmpty)
+                doc.creator.departmentName!,
+              '${arabicShortDate(doc.createdAt.toLocal())} ${doc.createdAt.toLocal().year}',
+            ].join(' · '),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          _Header(document: doc),
+          _WorkflowCard(document: doc),
+          SunaaSubhead(
+            'المرفقات',
+            meta: _filesCount(1 + doc.attachments.length),
+            top: 20,
+          ),
+          // ONE file row, stamped or not: `GET /documents/{id}/file` serves
+          // `stamped_file_path` whenever it exists, so a second "stamped"
+          // row would preview the same bytes. The row says which version it
+          // is holding.
+          SunaaCardList(
+            children: [
+              _FilePreviewCard(document: doc),
+              for (final a in doc.attachments)
+                _AttachmentTile(documentId: doc.id, attachment: a),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SunaaCardList(
+            children: [
+              SunaaRow(
+                key: const ValueKey('document-activity-entry'),
+                title: 'التعليقات وسجل النشاط',
+                subtitle: doc.logs.isEmpty
+                    ? 'لا توجد سجلات بعد'
+                    : '${doc.logs.length} ${doc.logs.length <= 10 ? 'تحديثات' : 'تحديثاً'}',
+                leading: const SunaaRowIcon(
+                  Icons.chat_bubble_outline_rounded,
+                  tint: SunaaTint.sky,
+                ),
+                trailing: const SunaaChevron(),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        DocumentActivityScreen(documentId: widget.documentId),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+
+  static String _filesCount(int n) => switch (n) {
+        1 => 'ملف واحد',
+        2 => 'ملفان',
+        <= 10 => '$n ملفات',
+        _ => '$n ملفاً',
+      };
 }
 
 // ---------------------------------------------------------------------------
 // Header card
 // ---------------------------------------------------------------------------
 
-class _Header extends StatelessWidget {
+class _Header extends ConsumerWidget {
   const _Header({required this.document});
   final Document document;
 
   @override
-  Widget build(BuildContext context) {
-    final modeLabel = document.workflowMode == WorkflowMode.sequential
-        ? 'اعتماد تسلسلي'
-        : 'اعتماد متوازي';
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.primary, AppColors.primaryGrad],
-          begin: Alignment(-0.7, -0.4),
-          end: Alignment(0.9, 0.6),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(currentUserProvider);
+    final myTurn = document.isTurnOf(user);
+    final waiting = document.nextPendingUsers;
+    final headline = switch (document.status) {
+      DocumentStatus.approved => 'اعتُمد المستند',
+      DocumentStatus.rejected => 'رُفض المستند',
+      _ when myTurn => 'بانتظار قرارك',
+      _ when waiting.length == 1 => 'بانتظار ${waiting.first.name}',
+      _ when waiting.length > 1 => 'بانتظار ${waiting.length} معتمدين',
+      _ => 'قيد الانتظار',
+    };
+    final numbers = [
+      if (document.exportNumber != null) 'صادر ${document.exportNumber}',
+      if (document.importNumber != null) 'وارد ${document.importNumber}',
+      if (document.isGenerated)
+        'من قالب: ${document.templateName ?? "غير معروف"}',
+    ];
+    final desc = document.description?.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SunaaHeroMini(
+          key: const ValueKey('document-hero'),
+          eyebrow: myTurn
+              ? 'دورك الآن'
+              : (document.documentNumber ?? 'DOC-${document.id}'),
+          title: headline,
+          subtitle: numbers.isEmpty ? null : numbers.join(' · '),
         ),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Stack(
-        children: [
-          // Decorative radial glow bottom-right
-          Positioned(
-            bottom: -30,
-            right: -30,
-            child: Container(
-              width: 160,
-              height: 160,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF857245).withValues(alpha: 0.25),
-                    Colors.transparent,
-                  ],
-                ),
+        if (desc != null && desc.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          SunaaPaddedCard(
+            key: const ValueKey('document-description'),
+            child: Text(
+              desc,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.7,
+                color: AppColors.text,
               ),
             ),
-          ),
-          // Decorative ring top-left
-          Positioned(
-            top: -20,
-            left: -20,
-            child: Container(
-              width: 90,
-              height: 90,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFF857245).withValues(alpha: 0.35),
-                  width: 1,
-                ),
-              ),
-            ),
-          ),
-          // Content
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top row: code + mode + status
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${document.documentNumber ?? "DOC-${document.id}"}  $modeLabel',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.70),
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  StatusChip(status: document.status),
-                ],
-              ),
-              const SizedBox(height: 10),
-              // Title
-              Text(
-                document.title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textOnDark,
-                  height: 1.4,
-                ),
-              ),
-              // Description
-              if (document.description != null &&
-                  document.description!.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  document.description!,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.90),
-                    height: 1.7,
-                  ),
-                ),
-              ],
-              // Divider
-              const SizedBox(height: 10),
-              Container(
-                height: 1,
-                color: Colors.white.withValues(alpha: 0.15),
-              ),
-              const SizedBox(height: 10),
-              // Meta row
-              Row(
-                children: [
-                  Icon(
-                    Icons.person_outline,
-                    size: 14,
-                    color: Colors.white.withValues(alpha: 0.90),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    document.creator.name,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Icon(
-                    Icons.access_time,
-                    size: 14,
-                    color: Colors.white.withValues(alpha: 0.90),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    DateFormat('yyyy/MM/dd · HH:mm').format(document.createdAt),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                  ),
-                ],
-              ),
-              // Numbers row — export always, import only when non-null
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(
-                    Icons.outbox_outlined,
-                    size: 14,
-                    color: Colors.white.withValues(alpha: 0.90),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'الصادر: ${document.exportNumber?.toString() ?? '-'}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                  ),
-                  if (document.importNumber != null) ...[
-                    const SizedBox(width: 14),
-                    Icon(
-                      Icons.move_to_inbox_outlined,
-                      size: 14,
-                      color: Colors.white.withValues(alpha: 0.90),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'الوارد: ${document.importNumber}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Colors.white.withValues(alpha: 0.90),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              // Origin badge — shown for generated documents
-              if (document.isGenerated) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(AppColors.rSm),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.auto_awesome_outlined,
-                          size: 12, color: AppColors.accentOnDark),
-                      const SizedBox(width: 5),
-                      Text(
-                        'إنشاء من قالب: ${document.templateName ?? "غير معروف"}',
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.accentOnDark,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
           ),
         ],
-      ),
+      ],
     );
   }
 }
@@ -728,22 +516,22 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
       final storage = ref.read(tokenStorageProvider);
       final token = await storage.read();
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black87,
-        builder: (_) => _PdfPreviewDialog(
-          url: url,
-          fileName: _downloadFileName,
-          token: token,
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _PdfPreviewDialog(
+            url: url,
+            fileName: _downloadFileName,
+            token: token,
+          ),
         ),
       );
     } else if (_isImage) {
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black87,
-        builder: (_) => _ImagePreviewDialog(
-          url: url,
-          fileName: _downloadFileName,
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _ImagePreviewDialog(
+            url: url,
+            fileName: _downloadFileName,
+          ),
         ),
       );
     } else {
@@ -760,187 +548,56 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
   Widget build(BuildContext context) {
     final doc = widget.document;
     final url = _fileUrl;
-
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
+    final (icon, tint) = _isPdf
+        ? (Icons.description_outlined, SunaaTint.rose)
+        : _isImage
+            ? (Icons.image_outlined, SunaaTint.sky)
+            : (Icons.insert_drive_file_outlined, SunaaTint.sage);
+    final ext = _downloadFileName.contains('.')
+        ? _downloadFileName.split('.').last.toUpperCase()
+        : 'FILE';
+    final meta = _formatMeta(doc);
+    return SunaaRow(
+      key: const ValueKey('document-main-file-row'),
+      // The name of what will actually be fetched, so the label cannot
+      // promise a .docx and hand over a PDF.
+      title: _downloadFileName,
+      titleMaxLines: 1,
+      subtitleWidget: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          // Image thumbnail
-          if (_isImage && url != null)
-            GestureDetector(
-              onTap: _openPreview,
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(7),
-                ),
-                child: AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment(-0.6, -0.6),
-                            end: Alignment(0.8, 0.8),
-                            colors: [
-                              Color(0xFFF3F1EC),
-                              Color(0xFFE7E3DA),
-                              Color(0xFFD8D4CB),
-                            ],
-                          ),
-                        ),
-                      ),
-                      AuthedNetworkImage(
-                        url: url,
-                        fit: BoxFit.cover,
-                        errorWidget: const Center(
-                          child: Icon(
-                            Icons.broken_image_outlined,
-                            size: 48,
-                            color: AppColors.text3,
-                          ),
-                        ),
-                      ),
-                      // Preview badge bottom-left
-                      Positioned(
-                        bottom: 10,
-                        left: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF0A221C).withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(AppColors.rSm),
-                          ),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.zoom_in,
-                                  color: Colors.white, size: 14),
-                              SizedBox(width: 4),
-                              Text('معاينة',
-                                  style: TextStyle(
-                                      color: Colors.white, fontSize: 11)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          // Footer row
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                // File type icon
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: _isPdf
-                        ? AppColors.rejectedBg
-                        : AppColors.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  alignment: Alignment.center,
-                  child: _isPdf
-                      ? const Text(
-                          'PDF',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.rejected,
-                            letterSpacing: 0.5,
-                          ),
-                        )
-                      : Icon(
-                          _isImage
-                              ? Icons.image_outlined
-                              : Icons.insert_drive_file_outlined,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                ),
-                const SizedBox(width: 12),
-                // File info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              // The name of what will actually be fetched, so
-                              // the label cannot promise a .docx and hand over
-                              // a PDF.
-                              _downloadFileName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                          // Carries what the removed stamped card used to say:
-                          // these bytes are the stamped copy, not the upload.
-                          if (doc.servesStampedFile) ...[
-                            const SizedBox(width: 6),
-                            const _StampedBadge(),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _formatMeta(doc),
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: AppColors.text2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Eye button
-                if (url != null)
-                  GestureDetector(
-                    onTap: _openPreview,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Icon(
-                        Icons.visibility_outlined,
-                        color: AppColors.text2,
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                if (url != null)
-                  _FileActionButtons(
-                    url: url,
-                    fileName: _downloadFileName,
-                    requiresAuth: true,
-                  ),
-              ],
-            ),
+          Text(
+            doc.servesStampedFile ? meta : '$ext · $meta',
+            textDirection:
+                doc.servesStampedFile ? TextDirection.rtl : TextDirection.ltr,
+            style: TextStyle(fontSize: 11, color: AppColors.text2),
           ),
+          // These bytes are the stamped copy, not the upload.
+          if (doc.servesStampedFile) const _StampedBadge(),
         ],
       ),
+      leading: SunaaRowIcon(icon, tint: tint),
+      onTap: url == null ? null : _openPreview,
+      trailing: url == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _RowIconButton(
+                  key: const ValueKey('document-preview'),
+                  icon: Icons.visibility_outlined,
+                  tooltip: 'معاينة',
+                  onTap: _openPreview,
+                ),
+                _FileActionButtons(
+                  url: url,
+                  fileName: _downloadFileName,
+                  requiresAuth: true,
+                ),
+              ],
+            ),
     );
   }
 
@@ -959,7 +616,7 @@ class _FilePreviewCardState extends ConsumerState<_FilePreviewCard> {
   }
 
   String _formatSize(int? bytes) {
-    if (bytes == null) return '';
+    if (bytes == null) return '—';
     if (bytes < 1024) return '$bytes B';
     if (bytes < 1024 * 1024) {
       return '${(bytes / 1024).toStringAsFixed(1)} KB';
@@ -979,57 +636,40 @@ class _ImagePreviewDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Dialog.fullscreen(
-      backgroundColor: Colors.transparent,
-      child: Stack(
+    return SunaaPushedPage(
+      context: 'مرفقات المستند',
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: Container(color: Colors.black87),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 6, 19, 16),
+            child: SunaaPageIntro(title: fileName, subtitle: 'مرفق صورة'),
           ),
-          Center(
-            child: InteractiveViewer(
-              minScale: 0.5,
-              maxScale: 5.0,
-              child: AuthedNetworkImage(
-                url: url,
-                fit: BoxFit.contain,
-                placeholder: const Center(
-                  child: CircularProgressIndicator(color: Colors.white),
-                ),
-                errorWidget: const Center(
-                  child: Icon(Icons.broken_image_outlined,
-                      color: Colors.white54, size: 64),
-                ),
-              ),
-            ),
-          ),
-          SafeArea(
+          Flexible(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black38,
+              padding: const EdgeInsets.fromLTRB(19, 0, 19, 24),
+              child: SunaaPaper(
+                key: const ValueKey('image-preview-paper'),
+                padding: const EdgeInsets.all(12),
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 5.0,
+                  child: AuthedNetworkImage(
+                    url: url,
+                    fit: BoxFit.contain,
+                    placeholder: const SizedBox(
+                      height: 240,
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      fileName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                    errorWidget: SizedBox(
+                      height: 240,
+                      child: Center(
+                        child: Icon(Icons.broken_image_outlined,
+                            color: AppColors.text3, size: 56),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1043,7 +683,7 @@ class _ImagePreviewDialog extends StatelessWidget {
 // PDF preview
 // ---------------------------------------------------------------------------
 
-class _PdfPreviewDialog extends StatelessWidget {
+class _PdfPreviewDialog extends StatefulWidget {
   const _PdfPreviewDialog({
     required this.url,
     required this.fileName,
@@ -1054,55 +694,77 @@ class _PdfPreviewDialog extends StatelessWidget {
   final String? token;
 
   @override
+  State<_PdfPreviewDialog> createState() => _PdfPreviewDialogState();
+}
+
+class _PdfPreviewDialogState extends State<_PdfPreviewDialog> {
+  int _page = 1;
+  int? _pages;
+  bool _failed = false;
+
+  @override
   Widget build(BuildContext context) {
     final headers = <String, String>{
       'Accept': 'application/pdf',
-      if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+      if (widget.token != null && widget.token!.isNotEmpty)
+        'Authorization': 'Bearer ${widget.token}',
     };
+    final pages = _pages;
 
-    return Dialog.fullscreen(
-      backgroundColor: Colors.black87,
-      child: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              color: Colors.black87,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close, color: Colors.white),
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black38,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      fileName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+    return SunaaPushedPage(
+      context: 'مرفقات المستند',
+      bottomBar: SunaaActionBar(
+        children: [
+          _FileActionButtons(
+            url: widget.url,
+            fileName: widget.fileName,
+            requiresAuth: true,
+            asBar: true,
+          ),
+        ],
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(19, 6, 19, 16),
+            child: SunaaPageIntro(
+              title: widget.fileName,
+              subtitle: pages == null
+                  ? 'PDF'
+                  : 'PDF · صفحة $_page من $pages',
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(19, 0, 19, 16),
+              child: SunaaPaper(
+                key: const ValueKey('pdf-preview-paper'),
+                padding: EdgeInsets.zero,
+                child: _failed
+                    ? const SunaaCentreState(
+                        icon: Icons.picture_as_pdf_outlined,
+                        title: 'تعذّر عرض الملف',
+                        message: 'يمكنك تنزيله وفتحه على الجهاز.',
+                        compact: true,
+                      )
+                    : SfPdfViewer.network(
+                        widget.url,
+                        headers: headers,
+                        canShowScrollHead: true,
+                        canShowScrollStatus: false,
+                        pageSpacing: 4,
+                        onDocumentLoaded: (d) => setState(
+                            () => _pages = d.document.pages.count),
+                        onDocumentLoadFailed: (_) =>
+                            setState(() => _failed = true),
+                        onPageChanged: (d) =>
+                            setState(() => _page = d.newPageNumber),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
               ),
             ),
-            Expanded(
-              child: SfPdfViewer.network(
-                url,
-                headers: headers,
-                canShowScrollHead: true,
-                canShowScrollStatus: true,
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1132,11 +794,11 @@ class _StampedBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppColors.rSm),
         border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.verified, size: 12, color: AppColors.accent),
-          SizedBox(width: 4),
+          const SizedBox(width: 4),
           Text(
             'مختومة',
             style: TextStyle(
@@ -1146,50 +808,6 @@ class _StampedBadge extends StatelessWidget {
               color: AppColors.accent,
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Attachments card
-// ---------------------------------------------------------------------------
-
-class _AttachmentsCard extends StatelessWidget {
-  const _AttachmentsCard({
-    required this.documentId,
-    required this.attachments,
-  });
-
-  /// The parent document's id — the attachment endpoint is nested under it.
-  final int documentId;
-  final List<DocumentAttachment> attachments;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionHeader(
-            icon: Icons.attach_file,
-            title: 'المرفقات (${attachments.length})',
-          ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < attachments.length; i++) ...[
-            _AttachmentTile(
-              documentId: documentId,
-              attachment: attachments[i],
-            ),
-            if (i < attachments.length - 1) const SizedBox(height: 10),
-          ],
         ],
       ),
     );
@@ -1217,21 +835,21 @@ class _AttachmentTile extends ConsumerWidget {
     if (attachment.isPdf) {
       final token = await ref.read(tokenStorageProvider).read();
       if (!context.mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black87,
-        builder: (_) => _PdfPreviewDialog(
-          url: _url,
-          fileName: attachment.fileName,
-          token: token,
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => _PdfPreviewDialog(
+            url: _url,
+            fileName: attachment.fileName,
+            token: token,
+          ),
         ),
       );
     } else if (attachment.isImage) {
-      await showDialog<void>(
-        context: context,
-        barrierColor: Colors.black87,
-        builder: (_) =>
-            _ImagePreviewDialog(url: _url, fileName: attachment.fileName),
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              _ImagePreviewDialog(url: _url, fileName: attachment.fileName),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1247,79 +865,30 @@ class _AttachmentTile extends ConsumerWidget {
     final ext = attachment.fileName.contains('.')
         ? attachment.fileName.split('.').last.toUpperCase()
         : 'FILE';
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
+    final (icon, tint) = attachment.isPdf
+        ? (Icons.description_outlined, SunaaTint.rose)
+        : attachment.isImage
+            ? (Icons.image_outlined, SunaaTint.sky)
+            : (Icons.table_chart_outlined, SunaaTint.sage);
+    return SunaaRow(
+      key: ValueKey('document-attachment-${attachment.id}'),
+      title: attachment.fileName,
+      titleMaxLines: 1,
+      subtitleWidget: Text(
+        '$ext · ${_formatSize(attachment.fileSize)}',
+        textDirection: TextDirection.ltr,
+        style: TextStyle(fontSize: 11, color: AppColors.text2),
       ),
-      child: Row(
+      leading: SunaaRowIcon(icon, tint: tint),
+      onTap: canPreview ? () => _openPreview(context, ref) : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Type badge
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: attachment.isPdf
-                  ? AppColors.rejectedBg
-                  : AppColors.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            alignment: Alignment.center,
-            child: attachment.isImage
-                ? const Icon(Icons.image_outlined,
-                    color: AppColors.primary, size: 20)
-                : Text(
-                    ext,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      color: attachment.isPdf
-                          ? AppColors.rejected
-                          : AppColors.primary,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 12),
-          // Info
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  attachment.fileName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _formatSize(attachment.fileSize),
-                  style: const TextStyle(fontSize: 11, color: AppColors.text2),
-                ),
-              ],
-            ),
-          ),
-          // Preview (when supported)
           if (canPreview)
-            GestureDetector(
+            _RowIconButton(
+              icon: Icons.visibility_outlined,
+              tooltip: 'معاينة',
               onTap: () => _openPreview(context, ref),
-              child: Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: const Icon(Icons.visibility_outlined,
-                    color: AppColors.text2, size: 18),
-              ),
             ),
           _FileActionButtons(
             url: _url,
@@ -1342,274 +911,242 @@ class _AttachmentTile extends ConsumerWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Workflow card
+// Approval path
 // ---------------------------------------------------------------------------
 
-class _WorkflowCard extends StatelessWidget {
+class _WorkflowCard extends ConsumerWidget {
   const _WorkflowCard({required this.document});
   final Document document;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentUserProvider);
     final isSequential = document.workflowMode == WorkflowMode.sequential;
+    final steps = [...document.workflows]
+      ..sort((a, b) => a.order.compareTo(b.order));
+    final decided =
+        steps.where((s) => s.status != WorkflowStepStatus.pending).length;
+    final now = DateTime.now();
+    final waitingOn = document.status == DocumentStatus.pending
+        ? document.nextPendingUsers.map((u) => u.id).toSet()
+        : const <int>{};
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _SectionHeader(
-            icon: isSequential
-                ? Icons.format_list_numbered
-                : Icons.group_outlined,
-            title: isSequential
-                ? 'سير الاعتماد التسلسلي'
-                : 'سير الاعتماد المتوازي',
-          ),
-          const SizedBox(height: 14),
-          WorkflowStepper(
-            steps: document.workflows,
-            isSequential: isSequential,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Section header
-// ---------------------------------------------------------------------------
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: AppColors.text,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Logs card
-// ---------------------------------------------------------------------------
-
-class _LogsCard extends StatelessWidget {
-  const _LogsCard({required this.logs});
-  final List<DocumentLog> logs;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SectionHeader(
-            icon: Icons.history,
-            title: 'سجل النشاط',
-          ),
-          const SizedBox(height: 14),
-          if (logs.isEmpty)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Center(
-                child: Text(
-                  'لا توجد سجلات بعد.',
-                  style: TextStyle(color: AppColors.text2),
-                ),
-              ),
-            )
-          else
-            _LogsList(logs: logs),
-        ],
-      ),
-    );
-  }
-}
-
-class _LogsList extends StatelessWidget {
-  const _LogsList({required this.logs});
-  final List<DocumentLog> logs;
-
-  @override
-  Widget build(BuildContext context) {
-    final sorted = [...logs]
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < sorted.length; i++) ...[
-          _LogTile(key: ValueKey(sorted[i].id), log: sorted[i]),
-          if (i < sorted.length - 1)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const dashWidth = 4.0;
-                  const dashSpace = 3.0;
-                  final count =
-                      (constraints.maxWidth / (dashWidth + dashSpace)).floor();
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(count, (_) {
-                      return SizedBox(
-                        width: dashWidth + dashSpace,
-                        height: 1,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                color: AppColors.border,
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: dashSpace),
-                          ),
-                        ),
-                      );
-                    }),
-                  );
-                },
-              ),
-            ),
-        ],
+        SunaaSubhead(
+          'سير الاعتماد',
+          meta: '${isSequential ? 'تسلسلي' : 'متوازي'} · $decided من ${steps.length}',
+          top: 20,
+        ),
+        SunaaPaddedCard(
+          child: steps.isEmpty
+              ? Text(
+                  'لا يوجد معتمدون في هذا المسار.',
+                  style: TextStyle(fontSize: 12, color: AppColors.text2),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < steps.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(
+                            top: i == 0 ? 0 : 6, bottom: 6),
+                        child: _stage(steps[i], i, me?.id, waitingOn, now),
+                      ),
+                  ],
+                ),
+        ),
       ],
+    );
+  }
+
+  Widget _stage(
+      WorkflowStep step, int i, int? myId, Set<int> waitingOn, DateTime now) {
+    final isMe = step.userId == myId;
+    final name = isMe ? 'أنت' : step.user.name;
+    // Only the chief's role says something the name does not.
+    final title =
+        step.role == 'chief' && !isMe ? '$name · المسؤول الأعلى' : name;
+    switch (step.status) {
+      case WorkflowStepStatus.approved:
+        return SunaaStageRow(
+          key: ValueKey('stage-${step.id}'),
+          index: i + 1,
+          title: title,
+          subtitle: step.signedAt == null
+              ? 'اعتمد'
+              : 'اعتمد ${relativeWhen(step.signedAt!, now)}',
+          state: SunaaStageState.done,
+        );
+      case WorkflowStepStatus.rejected:
+        return SunaaStageRow(
+          key: ValueKey('stage-${step.id}'),
+          index: i + 1,
+          title: title,
+          subtitle: [
+            step.signedAt == null
+                ? 'رفض'
+                : 'رفض ${relativeWhen(step.signedAt!, now)}',
+            if ((step.note ?? '').trim().isNotEmpty) step.note!.trim(),
+          ].join(' · '),
+          state: SunaaStageState.rejected,
+          subtitleColor: AppColors.rejected,
+        );
+      case WorkflowStepStatus.pending:
+        final current = waitingOn.contains(step.userId);
+        return SunaaStageRow(
+          key: ValueKey('stage-${step.id}'),
+          index: i + 1,
+          title: title,
+          subtitle: current
+              ? (isMe ? 'بانتظار قرارك' : 'بانتظار القرار')
+              : document.status == DocumentStatus.pending
+                  ? 'لاحقاً'
+                  : 'لم يُطلب',
+          state: current ? SunaaStageState.current : SunaaStageState.waiting,
+        );
+    }
+  }
+}
+
+/// A small square icon button inside a file row.
+class _RowIconButton extends StatelessWidget {
+  const _RowIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    super.key,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      visualDensity: VisualDensity.compact,
+      icon: Icon(icon, size: 20, color: AppColors.text2),
     );
   }
 }
 
-class _LogTile extends StatelessWidget {
-  const _LogTile({super.key, required this.log});
-  final DocumentLog log;
+// ---------------------------------------------------------------------------
+// Comments and activity (its own page)
+// ---------------------------------------------------------------------------
+
+/// «التعليقات وسجل النشاط»: the document's comment thread and its log,
+/// opened from the details page.
+class DocumentActivityScreen extends ConsumerStatefulWidget {
+  const DocumentActivityScreen({super.key, required this.documentId});
+
+  final int documentId;
+
+  @override
+  ConsumerState<DocumentActivityScreen> createState() =>
+      _DocumentActivityScreenState();
+}
+
+class _DocumentActivityScreenState
+    extends ConsumerState<DocumentActivityScreen> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) {
+        _scroll.animateTo(
+          _scroll.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final (icon, bgColor, fgColor, label) = switch (log.action) {
-      LogAction.created => (
-          Icons.note_add_outlined,
-          AppColors.primary.withValues(alpha: 0.10),
-          AppColors.primary,
-          'تم إنشاء المستند',
+    final state = ref.watch(documentDetailsProvider(widget.documentId));
+    final doc = state.document;
+    final logs = [...?doc?.logs]..sort((a, b) {
+        final t = b.createdAt.compareTo(a.createdAt);
+        return t != 0 ? t : b.id.compareTo(a.id);
+      });
+    final now = DateTime.now();
+    return SunaaPushedPage(
+      context: 'تفاصيل المستند',
+      title: 'التعليقات وسجل النشاط',
+      subtitleWidget: doc == null
+          ? null
+          : Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '${doc.title} · '),
+                TextSpan(
+                  text: doc.documentNumber ?? 'DOC-${doc.id}',
+                  style: const TextStyle(fontFamily: 'Inter'),
+                ),
+              ]),
+              style: TextStyle(fontSize: 12, color: AppColors.text2),
+            ),
+      controller: _scroll,
+      onRefresh: ref
+          .read(documentDetailsProvider(widget.documentId).notifier)
+          .load,
+      children: [
+        const SizedBox(height: 6),
+        DocumentCommentsSection(
+          documentId: widget.documentId,
+          onScrollToBottom: _scrollToBottom,
         ),
-      LogAction.sent => (
-          Icons.send_outlined,
-          AppColors.accent.withValues(alpha: 0.12),
-          AppColors.pendingText,
-          'تم إرسال المستند للاعتماد',
+        const SunaaSubhead('سجل النشاط', top: 22),
+        SunaaPaddedCard(
+          key: const ValueKey('document-activity-log'),
+          child: logs.isEmpty
+              ? Text(
+                  'لا توجد سجلات بعد.',
+                  style: TextStyle(fontSize: 12, color: AppColors.text2),
+                )
+              : Column(
+                  children: [
+                    for (var i = 0; i < logs.length; i++)
+                      Padding(
+                        padding:
+                            EdgeInsets.only(top: i == 0 ? 0 : 6, bottom: 6),
+                        child: _logRow(logs[i], logs.length - i, now),
+                      ),
+                  ],
+                ),
         ),
-      LogAction.approved => (
-          Icons.check_circle_outline,
-          AppColors.approvedBg,
-          AppColors.approved,
-          'اعتمد المستند',
-        ),
-      LogAction.rejected => (
-          Icons.cancel_outlined,
-          AppColors.rejectedBg,
-          AppColors.rejected,
-          'رفض المستند',
-        ),
-      _ => (
-          Icons.info_outline,
-          AppColors.primary.withValues(alpha: 0.10),
-          AppColors.text2,
-          'حدث',
-        ),
-    };
+      ],
+    );
+  }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: bgColor,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: fgColor, size: 16),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${log.user.name} — $label',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.text,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  DateFormat('yyyy/MM/dd · HH:mm').format(log.createdAt),
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: AppColors.text3,
-                  ),
-                ),
-                if (log.note != null && log.note!.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border(
-                        right: BorderSide(
-                          color: AppColors.accent,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      log.note!,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.text2,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
+  Widget _logRow(DocumentLog log, int n, DateTime now) {
+    final name = log.user.name;
+    final (title, state) = switch (log.action) {
+      LogAction.created => ('أنشأ $name المستند', SunaaStageState.waiting),
+      LogAction.sent => ('أرسل $name المستند للاعتماد', SunaaStageState.waiting),
+      LogAction.approved => ('اعتمد $name المستند', SunaaStageState.done),
+      LogAction.rejected => ('رفض $name المستند', SunaaStageState.rejected),
+      _ => ('حدث على المستند · $name', SunaaStageState.waiting),
+    };
+    final note = (log.note ?? '').trim();
+    return SunaaStageRow(
+      key: ValueKey('log-${log.id}'),
+      index: n,
+      title: title,
+      subtitle: [
+        relativeWhen(log.createdAt, now),
+        if (note.isNotEmpty) note,
+      ].join(' · '),
+      state: state,
     );
   }
 }
@@ -1623,11 +1160,16 @@ class _FileActionButtons extends ConsumerStatefulWidget {
     required this.url,
     required this.fileName,
     this.requiresAuth = false,
+    this.asBar = false,
   });
 
   final String url;
   final String fileName;
   final bool requiresAuth;
+
+  /// Full-width «تنزيل الملف» with a share button beside it, for the bottom
+  /// bar of a preview page, instead of the two small row icons.
+  final bool asBar;
 
   // There was also an `accentColor`, used only by the removed stamped-copy
   // card to tint these buttons gold. With one file card left there is one
@@ -1717,41 +1259,61 @@ class _FileActionButtonsState extends ConsumerState<_FileActionButtons> {
     required VoidCallback? onTap,
     bool loading = false,
   }) {
-    const color = AppColors.text2;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: loading
-            ? Padding(
-                padding: const EdgeInsets.all(10),
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: color,
-                ),
-              )
-            : Icon(icon, color: color, size: 18),
-      ),
+    return SizedBox(
+      width: 38,
+      height: 38,
+      child: loading
+          ? Padding(
+              padding: const EdgeInsets.all(10),
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.text2,
+              ),
+            )
+          : IconButton(
+              onPressed: onTap,
+              padding: EdgeInsets.zero,
+              icon: Icon(icon, color: AppColors.text2, size: 20),
+            ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget.asBar) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 56,
+            child: SunaaButton.outline(
+              key: const ValueKey('file-share'),
+              label: '',
+              icon: Icons.share_outlined,
+              loading: _isSharing,
+              onPressed: _busy ? null : _onShare,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: SunaaButton(
+              key: const ValueKey('file-download'),
+              label: 'تنزيل الملف',
+              icon: Icons.download_rounded,
+              loading: _isDownloading,
+              onPressed: _busy ? null : _onDownload,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const SizedBox(width: 6),
         _btn(
           icon: Icons.download_outlined,
           onTap: _busy ? null : _onDownload,
           loading: _isDownloading,
         ),
-        const SizedBox(width: 6),
         _btn(
           icon: Icons.share_outlined,
           onTap: _busy ? null : _onShare,
@@ -1811,106 +1373,63 @@ class _ActionBarState extends State<_ActionBar> {
     final blocked = canAct && stamp.blocksDecision;
     final disabled = widget.isActing || blocked;
 
+    final doc = widget.document;
+    final ref = doc == null ? '' : (doc.documentNumber ?? 'DOC-${doc.id}');
+    final sheetSubtitle = doc == null ? null : '${doc.title} · $ref';
     return Visibility(
       visible: canAct,
       maintainState: true,
       maintainAnimation: true,
       maintainSize: false,
-      child: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            color: AppColors.bg,
-            border: Border(top: BorderSide(color: AppColors.border)),
-            boxShadow: AppColors.shActionBar,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (blocked) ...[
-                _StampBlockedNotice(
-                  message: stamp.message,
-                  requesting: _requesting,
-                  requested: _requested,
-                  onRequest: _sendStampRequest,
-                ),
-                const SizedBox(height: 10),
-              ],
-              Row(
-                children: [
-                  // Reject button
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: AppColors.rejected,
-                          side: const BorderSide(
-                            color: AppColors.rejected,
-                            width: 1.5,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppColors.rMd),
-                          ),
-                        ),
-                        onPressed: disabled
-                            ? null
-                            : () => _promptForNote(
-                                  context,
-                                  title: 'تأكيد الرفض',
-                                  confirmLabel: 'رفض',
-                                  confirmColor: AppColors.rejected,
-                                  isNoteRequired: true,
-                                  onConfirm: widget.onReject,
-                                ),
-                        icon: const Icon(Icons.close, size: 18),
-                        label: const Text('رفض'),
-                      ),
+      child: SunaaActionBar(
+        top: blocked
+            ? _StampBlockedNotice(
+                message: stamp.message,
+                requesting: _requesting,
+                requested: _requested,
+                onRequest: _sendStampRequest,
+              )
+            : null,
+        children: [
+          SunaaButton(
+            key: const ValueKey('document-approve'),
+            label: 'اعتماد المستند',
+            icon: Icons.check_rounded,
+            loading: widget.isActing,
+            onPressed: disabled
+                ? null
+                : () => _promptForNote(
+                      context,
+                      title: 'تأكيد اعتماد المستند',
+                      subtitle: sheetSubtitle,
+                      confirmLabel: 'تأكيد الاعتماد',
+                      confirmIcon: Icons.check_rounded,
+                      danger: false,
+                      noteLabel: 'تعليق (اختياري)',
+                      noteHint: 'أضف ملاحظة إلى سجل الاعتماد...',
+                      isNoteRequired: false,
+                      onConfirm: widget.onApprove,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  // Approve button
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.approved,
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(AppColors.rMd),
-                          ),
-                          elevation: 0,
-                        ),
-                        onPressed: disabled
-                            ? null
-                            : () => _promptForNote(
-                                  context,
-                                  title: 'تأكيد الاعتماد',
-                                  confirmLabel: 'اعتماد',
-                                  confirmColor: AppColors.approved,
-                                  isNoteRequired: false,
-                                  onConfirm: widget.onApprove,
-                                ),
-                        icon: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: widget.isActing
-                              ? const CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: AppColors.textOnDark,
-                                )
-                              : const Icon(Icons.check, size: 18),
-                        ),
-                        label: const Text('اعتماد'),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ),
-        ),
+          SunaaButton.danger(
+            key: const ValueKey('document-reject'),
+            label: 'رفض',
+            onPressed: disabled
+                ? null
+                : () => _promptForNote(
+                      context,
+                      title: 'تأكيد رفض المستند',
+                      subtitle: sheetSubtitle,
+                      confirmLabel: 'تأكيد الرفض',
+                      confirmIcon: Icons.close_rounded,
+                      danger: true,
+                      noteLabel: 'سبب الرفض',
+                      noteHint: 'اكتب سبب الرفض ليظهر في سجل الاعتماد...',
+                      isNoteRequired: true,
+                      onConfirm: widget.onReject,
+                    ),
+          ),
+        ],
       ),
     );
   }
@@ -1918,23 +1437,30 @@ class _ActionBarState extends State<_ActionBar> {
   Future<void> _promptForNote(
     BuildContext context, {
     required String title,
+    required String? subtitle,
     required String confirmLabel,
-    required Color confirmColor,
+    required IconData confirmIcon,
+    required bool danger,
+    required String noteLabel,
+    required String noteHint,
     required bool isNoteRequired,
     required Future<void> Function(String? note) onConfirm,
   }) async {
-    final note = await showDialog<String?>(
-      context: context,
-      builder: (ctx) => _NotePromptDialog(
-        title: title,
-        confirmLabel: confirmLabel,
-        confirmColor: confirmColor,
-        isNoteRequired: isNoteRequired,
-      ),
+    final note = await showSunaaConfirmSheet(
+      context,
+      title: title,
+      subtitle: subtitle,
+      confirmLabel: confirmLabel,
+      confirmIcon: confirmIcon,
+      danger: danger,
+      noteLabel: noteLabel,
+      noteHint: noteHint,
+      noteRequired: isNoteRequired,
+      confirmKey: const ValueKey('document-decision-confirm'),
     );
 
     if (note == null) return;
-    await onConfirm(note.isEmpty ? null : note);
+    await onConfirm(note.trim().isEmpty ? null : note.trim());
   }
 }
 
@@ -1968,13 +1494,13 @@ class _StampBlockedNotice extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.error_outline,
+              Icon(Icons.error_outline,
                   size: 18, color: AppColors.rejected),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.6,
                     color: AppColors.rejected,
@@ -1989,7 +1515,7 @@ class _StampBlockedNotice extends StatelessWidget {
             child: OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.rejected,
-                side: const BorderSide(color: AppColors.rejected),
+                side: BorderSide(color: AppColors.rejected),
                 visualDensity: VisualDensity.compact,
               ),
               onPressed: requesting || requested ? null : onRequest,
@@ -2007,462 +1533,6 @@ class _StampBlockedNotice extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Note prompt dialog
-// ---------------------------------------------------------------------------
-
-class _NotePromptDialog extends StatefulWidget {
-  const _NotePromptDialog({
-    required this.title,
-    required this.confirmLabel,
-    required this.confirmColor,
-    required this.isNoteRequired,
-  });
-
-  final String title;
-  final String confirmLabel;
-  final Color confirmColor;
-  final bool isNoteRequired;
-
-  @override
-  State<_NotePromptDialog> createState() => _NotePromptDialogState();
-}
-
-class _NotePromptDialogState extends State<_NotePromptDialog> {
-  final _controller = TextEditingController();
-  bool _hasText = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller.addListener(() {
-      final now = _controller.text.trim().isNotEmpty;
-      if (now != _hasText) setState(() => _hasText = now);
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canConfirm = !widget.isNoteRequired || _hasText;
-
-    return AlertDialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-      ),
-      contentPadding: const EdgeInsets.all(20),
-      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      title: Text(
-        widget.title,
-        style: const TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w700,
-          color: AppColors.text,
-        ),
-      ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            controller: _controller,
-            maxLines: 3,
-            decoration: InputDecoration(
-              hintText: widget.isNoteRequired
-                  ? 'سبب الرفض — مطلوب'
-                  : 'أضف ملاحظة (اختياري)',
-              hintStyle: const TextStyle(
-                color: AppColors.text3,
-                fontSize: 13,
-              ),
-              filled: true,
-              fillColor: AppColors.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppColors.rMd),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppColors.rMd),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppColors.rMd),
-                borderSide:
-                    const BorderSide(color: AppColors.primary, width: 1.5),
-              ),
-              contentPadding: const EdgeInsets.all(14),
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        // Cancel
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.text2,
-            side: const BorderSide(color: AppColors.border),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppColors.rSm),
-            ),
-          ),
-          onPressed: () => Navigator.pop(context, null),
-          child: const Text('إلغاء'),
-        ),
-        // Confirm
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: widget.confirmColor,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppColors.rSm),
-            ),
-            elevation: 0,
-          ),
-          onPressed: canConfirm
-              ? () => Navigator.pop(context, _controller.text.trim())
-              : null,
-          child: Text(widget.confirmLabel),
-        ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Comments card
-// ---------------------------------------------------------------------------
-
-class _CommentsCard extends ConsumerStatefulWidget {
-  const _CommentsCard({required this.documentId});
-  final int documentId;
-
-  @override
-  ConsumerState<_CommentsCard> createState() => _CommentsCardState();
-}
-
-class _CommentsCardState extends ConsumerState<_CommentsCard> {
-  final _textController = TextEditingController();
-  String _visibility = 'all';
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(documentCommentsProvider(widget.documentId).notifier).load();
-    });
-  }
-
-  @override
-  void dispose() {
-    _textController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final text = _textController.text.trim();
-    if (text.isEmpty) return;
-    final result = await ref
-        .read(documentCommentsProvider(widget.documentId).notifier)
-        .addComment(comment: text, visibility: _visibility);
-    if (!mounted) return;
-    if (result != null) {
-      _textController.clear();
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('حدث خطأ أثناء إرسال التعليق.')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = ref.watch(documentCommentsProvider(widget.documentId));
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      decoration: BoxDecoration(
-        color: AppColors.bg,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _SectionHeader(
-            icon: Icons.chat_bubble_outline,
-            title: 'التعليقات',
-          ),
-          const SizedBox(height: 14),
-          // List
-          if (state.isLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (state.comments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  'لا توجد تعليقات بعد.',
-                  style: TextStyle(color: AppColors.text2),
-                ),
-              ),
-            )
-          else
-            ...state.comments.map((c) => _CommentTile(comment: c)),
-          const Divider(color: AppColors.border, height: 24),
-          // Visibility selector
-          Row(
-            children: [
-              const Text(
-                'الظهور:',
-                style: TextStyle(fontSize: 12, color: AppColors.text2),
-              ),
-              const SizedBox(width: 8),
-              _VisibilityDropdown(
-                value: _visibility,
-                onChanged: (v) => setState(() => _visibility = v),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          // Input row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _textController,
-                  maxLines: 4,
-                  minLines: 1,
-                  enabled: !state.isPosting,
-                  decoration: InputDecoration(
-                    hintText: 'أضف تعليقاً...',
-                    hintStyle: const TextStyle(
-                      color: AppColors.text3,
-                      fontSize: 13,
-                    ),
-                    filled: true,
-                    fillColor: AppColors.surface,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppColors.rMd),
-                      borderSide: const BorderSide(color: AppColors.border),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppColors.rMd),
-                      borderSide: const BorderSide(color: AppColors.border),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(AppColors.rMd),
-                      borderSide: const BorderSide(
-                          color: AppColors.primary, width: 1.5),
-                    ),
-                    contentPadding: const EdgeInsets.all(12),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(AppColors.rMd),
-                    ),
-                    padding: EdgeInsets.zero,
-                    elevation: 0,
-                  ),
-                  onPressed: state.isPosting ? null : _submit,
-                  child: state.isPosting
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.send, size: 18),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Comment tile
-// ---------------------------------------------------------------------------
-
-class _CommentTile extends StatelessWidget {
-  const _CommentTile({required this.comment});
-  final DocumentComment comment;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-            child: Text(
-              _initials(comment.user.name),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: AppColors.primary,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        comment.user.name,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.text,
-                        ),
-                      ),
-                    ),
-                    Text(
-                      _relativeTime(comment.createdAt),
-                      style: const TextStyle(
-                        fontSize: 11,
-                        color: AppColors.text3,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  comment.comment,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.text2,
-                    height: 1.5,
-                  ),
-                ),
-                if (comment.visibility == 'approvers') ...[
-                  const SizedBox(height: 4),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: AppColors.accentSoft,
-                      borderRadius: BorderRadius.circular(AppColors.rSm),
-                    ),
-                    child: const Text(
-                      'للمعتمدين فقط',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.pendingText,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+'));
-    final buf = StringBuffer();
-    for (final p in parts.take(2)) {
-      if (p.isNotEmpty) buf.write(p[0]);
-    }
-    final s = buf.toString();
-    return s.isEmpty ? '؟' : s;
-  }
-
-  String _relativeTime(DateTime dt) {
-    final diff = DateTime.now().difference(dt);
-    if (diff.inSeconds < 60) return 'منذ لحظات';
-    if (diff.inMinutes < 60) {
-      final m = diff.inMinutes;
-      return 'منذ $m ${m == 1 ? "دقيقة" : "دقائق"}';
-    }
-    if (diff.inHours < 24) {
-      final h = diff.inHours;
-      return 'منذ $h ${h == 1 ? "ساعة" : "ساعات"}';
-    }
-    if (diff.inDays < 30) {
-      final d = diff.inDays;
-      return 'منذ $d ${d == 1 ? "يوم" : "أيام"}';
-    }
-    return DateFormat('yyyy/MM/dd').format(dt);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Visibility dropdown
-// ---------------------------------------------------------------------------
-
-class _VisibilityDropdown extends StatelessWidget {
-  const _VisibilityDropdown({
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppColors.rSm),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: value,
-          isDense: true,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.text,
-          ),
-          items: const [
-            DropdownMenuItem(value: 'all', child: Text('الكل')),
-            DropdownMenuItem(value: 'approvers', child: Text('المعتمدون فقط')),
-          ],
-          onChanged: (v) {
-            if (v != null) onChanged(v);
-          },
-        ),
       ),
     );
   }

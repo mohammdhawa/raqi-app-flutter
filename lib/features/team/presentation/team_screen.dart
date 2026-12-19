@@ -4,6 +4,9 @@ import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../core/errors/api_failure.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/sunaa_tab_brand_bar.dart';
+import '../../../shared/widgets/sunaa_ui.dart';
 import '../../../shared/widgets/state_views.dart';
 import '../../auth/presentation/providers/auth_controller.dart';
 import '../data/team_repository.dart';
@@ -13,17 +16,51 @@ import 'return_to_work_sheet.dart';
 /// The day's attendance board for managers and HR: who is in, who is absent,
 /// who is on leave, and what needs a second look. Scoped by the server — a
 /// manager sees their department, HR and admins everyone.
+/// Which list of the board to open on: the four counts, in their order.
+enum TeamView { present, absent, away, flagged }
+
+/// A request to show [view] for today, from a link elsewhere (the «فريقي
+/// اليوم» strip). [token] differs on every tap, so asking for the same list
+/// twice still brings the board back to today.
+class TeamFocus {
+  const TeamFocus(this.view, this.token);
+
+  final TeamView view;
+  final String token;
+
+  /// The `/team?show=…&at=…` link for [view].
+  static String location(TeamView view) =>
+      '/team?show=${view.name}&at=${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Reads the link's query; null when it names no list.
+  static TeamFocus? fromQuery(Map<String, String> query) {
+    final name = query['show'];
+    for (final v in TeamView.values) {
+      if (v.name == name) return TeamFocus(v, query['at'] ?? '');
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is TeamFocus && other.view == view && other.token == token;
+
+  @override
+  int get hashCode => Object.hash(view, token);
+}
+
 class TeamScreen extends ConsumerStatefulWidget {
-  const TeamScreen({super.key, this.initialDate});
+  const TeamScreen({super.key, this.initialDate, this.focus});
 
   /// Defaults to today. Never later than today.
   final DateTime? initialDate;
 
+  /// Opens today's board on one list; see [TeamFocus].
+  final TeamFocus? focus;
+
   @override
   ConsumerState<TeamScreen> createState() => _TeamScreenState();
 }
-
-enum _Tab { present, absent, away, flagged }
 
 class _TeamScreenState extends ConsumerState<TeamScreen>
     with SingleTickerProviderStateMixin {
@@ -41,7 +78,25 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
     super.initState();
     final initial = _dayOf(widget.initialDate ?? DateTime.now());
     _date = initial.isAfter(_today) ? _today : initial;
-    _tabs = TabController(length: _Tab.values.length, vsync: this);
+    _tabs = TabController(
+      length: TeamView.values.length,
+      vsync: this,
+      initialIndex: widget.focus?.view.index ?? 0,
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
+  }
+
+  @override
+  void didUpdateWidget(TeamScreen old) {
+    super.didUpdateWidget(old);
+    final focus = widget.focus;
+    // The tab keeps its state between visits; a fresh link moves it back to
+    // today and onto the list that was tapped.
+    if (focus != null && focus != old.focus) {
+      setState(() => _date = _today);
+      _tabs.animateTo(focus.view.index);
+    }
   }
 
   @override
@@ -106,150 +161,185 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
       currentUserProvider.select((u) => u?.canRecordReturnToWork ?? false),
     );
     final day = async.valueOrNull;
+    final user = ref.watch(currentUserProvider);
+    final unit = user?.managedUnitName ?? user?.departmentName;
+    final headcount = day == null
+        ? null
+        : day.present.length + day.absentTotal + day.away.length;
+    final subtitle = [
+      if (unit != null && unit.isNotEmpty) unit,
+      if (headcount != null) '$headcount في سجل اليوم',
+    ].join(' · ');
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: AppColors.bg,
-        appBar: AppBar(
-          title: const Text('الفريق'),
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
-          actions: [
-            IconButton(
-              tooltip: 'اختيار التاريخ',
-              icon: const Icon(Icons.calendar_month_outlined),
-              onPressed: _pickDate,
-            ),
-          ],
-        ),
-        body: Column(
-          children: [
-            _DateBar(
-              date: _date,
-              isToday: _isToday,
-              onPrevious: () =>
-                  _setDate(_date.subtract(const Duration(days: 1))),
-              onNext: _isToday
-                  ? null
-                  : () => _setDate(_date.add(const Duration(days: 1))),
-              onPick: _pickDate,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-              child: TextField(
-                controller: _search,
-                onChanged: (v) => setState(() => _query = v.trim()),
-                decoration: InputDecoration(
-                  hintText: 'ابحث بالاسم أو القسم',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'مسح',
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            _search.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(4),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(4),
-                    borderSide: const BorderSide(color: AppColors.border),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 19),
+                child: SunaaTabBrandBar(),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(19, 0, 19, 10),
+                child: SunaaPageTitle(
+                  title: 'الفريق',
+                  subtitle: subtitle.isEmpty ? null : subtitle,
+                  trailing: IconButton.outlined(
+                    tooltip: 'اختيار التاريخ',
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.surface,
+                      side: BorderSide(color: AppColors.border),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: Icon(Icons.calendar_month_outlined,
+                        color: AppColors.text, size: 20),
+                    onPressed: _pickDate,
                   ),
                 ),
               ),
-            ),
-            if (day != null && !day.workingDay)
-              const _Notice(
-                icon: Icons.weekend_outlined,
-                text: 'يوم عطلة — لا يُتوقع حضور أحد، فلا يُحسب أحد غائباً.',
+              _DateBar(
+                date: _date,
+                isToday: _isToday,
+                onPrevious: () =>
+                    _setDate(_date.subtract(const Duration(days: 1))),
+                onNext: _isToday
+                    ? null
+                    : () => _setDate(_date.add(const Duration(days: 1))),
+                onPick: _pickDate,
               ),
-            TabBar(
-              controller: _tabs,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelColor: AppColors.primary,
-              unselectedLabelColor: AppColors.text3,
-              indicatorColor: AppColors.accent,
-              tabs: [
-                _CountTab('الحضور', day?.present.length),
-                _CountTab('الغياب', day?.absentTotal),
-                _CountTab('في إجازة', day?.away.length),
-                _CountTab('تنبيهات', day?.flagged.length),
-              ],
-            ),
-            Expanded(
-              child: async.when(
-                skipLoadingOnRefresh: true,
-                loading: () => const AlraqiLoading(),
-                error: (e, _) => ErrorStateView(
-                  failure: e is ApiFailure
-                      ? e
-                      : ApiFailure(
-                          code: ApiErrorCode.unknown,
-                          message: arabicMessageFor(ApiErrorCode.unknown),
-                        ),
-                  onRetry: () => ref.invalidate(teamDayProvider(_date)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(19, 10, 19, 0),
+                child: TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'ابحث بالاسم أو القسم',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'مسح',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _search.clear();
+                              setState(() => _query = '');
+                            },
+                          ),
+                    isDense: true,
+                    filled: true,
+                    fillColor: AppColors.surface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(13),
+                      borderSide: BorderSide(color: AppColors.border),
+                    ),
+                  ),
                 ),
-                data: (day) => TabBarView(
-                  controller: _tabs,
+              ),
+              if (day != null && !day.workingDay)
+                const _Notice(
+                  icon: Icons.weekend_outlined,
+                  text: 'يوم عطلة — لا يُتوقع حضور أحد، فلا يُحسب أحد غائباً.',
+                ),
+              // The day's counts double as the list selector.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(19, 12, 19, 4),
+                child: Row(
                   children: [
-                    _list(
-                      day.present
-                          .where((r) =>
-                              _matches(r.name, r.department, r.section))
-                          .map((r) => _PresentTile(row: r))
-                          .toList(),
-                      empty: 'لم يسجّل أحد حضوره بعد.',
-                    ),
-                    _list(
-                      day.absent
-                          .where((m) =>
-                              _matches(m.name, m.department, m.section))
-                          .map((m) => _AbsentTile(member: m))
-                          .toList(),
-                      empty: day.workingDay
-                          ? 'لا يوجد غياب.'
-                          : 'لا غياب في يوم العطلة.',
-                      footer: day.absentTotal > day.absent.length
-                          ? 'يظهر ${day.absent.length} من ${day.absentTotal}. '
-                              'استخدم لوحة التحكم للقائمة الكاملة.'
-                          : null,
-                    ),
-                    _list(
-                      day.away
-                          .where((r) =>
-                              _matches(r.name, r.department, r.section))
-                          .map((r) => _AwayTile(
-                                row: r,
-                                onReturnToWork: canReturn && !r.isExcuse
-                                    ? () => _returnToWork(r)
-                                    : null,
-                              ))
-                          .toList(),
-                      empty: 'لا أحد في إجازة.',
-                    ),
-                    _list(
-                      day.flagged
-                          .where((r) =>
-                              _matches(r.name, r.department, r.section))
-                          .map((r) => _FlaggedTile(row: r))
-                          .toList(),
-                      empty: 'لا شيء يحتاج إلى مراجعة.',
-                    ),
+                    for (final (i, label, count) in [
+                      (0, 'حاضرون', day?.present.length),
+                      (1, 'غائبون', day?.absentTotal),
+                      (2, 'في إجازة', day?.away.length),
+                      (3, 'تنبيه', day?.flagged.length),
+                    ]) ...[
+                      if (i > 0) const SizedBox(width: 7),
+                      Expanded(
+                        child: _StatTile(
+                          key: Key('team-stat-$i'),
+                          label: label,
+                          count: count,
+                          selected: _tabs.index == i,
+                          onTap: () => _tabs.animateTo(i),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: async.when(
+                  skipLoadingOnRefresh: true,
+                  loading: () => const AlraqiLoading(),
+                  error: (e, _) => ErrorStateView(
+                    failure: e is ApiFailure
+                        ? e
+                        : ApiFailure(
+                            code: ApiErrorCode.unknown,
+                            message: arabicMessageFor(ApiErrorCode.unknown),
+                          ),
+                    onRetry: () => ref.invalidate(teamDayProvider(_date)),
+                  ),
+                  data: (day) => TabBarView(
+                    controller: _tabs,
+                    children: [
+                      _list(
+                        day.present
+                            .where((r) =>
+                                _matches(r.name, r.department, r.section))
+                            .map((r) => _PresentTile(row: r))
+                            .toList(),
+                        empty: 'لم يسجّل أحد حضوره بعد.',
+                      ),
+                      _list(
+                        day.absent
+                            .where((m) =>
+                                _matches(m.name, m.department, m.section))
+                            .map((m) => _AbsentTile(member: m))
+                            .toList(),
+                        empty: day.workingDay
+                            ? 'لا يوجد غياب.'
+                            : 'لا غياب في يوم العطلة.',
+                        footer: day.absentTotal > day.absent.length
+                            ? 'يظهر ${day.absent.length} من ${day.absentTotal}. '
+                                'استخدم لوحة التحكم للقائمة الكاملة.'
+                            : null,
+                      ),
+                      _list(
+                        day.away
+                            .where((r) =>
+                                _matches(r.name, r.department, r.section))
+                            .map((r) => _AwayTile(
+                                  row: r,
+                                  onReturnToWork: canReturn && !r.isExcuse
+                                      ? () => _returnToWork(r)
+                                      : null,
+                                ))
+                            .toList(),
+                        empty: 'لا أحد في إجازة.',
+                      ),
+                      _list(
+                        day.flagged
+                            .where((r) =>
+                                _matches(r.name, r.department, r.section))
+                            .map((r) => _FlaggedTile(row: r))
+                            .toList(),
+                        empty: 'لا شيء يحتاج إلى مراجعة.',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -268,14 +358,20 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                   child: Text(
                     _query.isEmpty ? empty : 'لا نتائج لـ «$_query».',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: AppColors.text3),
+                    style: TextStyle(color: AppColors.text3),
                   ),
                 ),
               ],
             )
           : ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              // Clears the floating navbar (the shell's bottom padding).
+              padding: EdgeInsets.fromLTRB(
+                19,
+                12,
+                19,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 ...tiles,
                 if (footer != null)
@@ -284,7 +380,7 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                     child: Text(
                       footer,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.text3,
                       ),
@@ -343,8 +439,13 @@ class _DateBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: AppColors.surface,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      margin: const EdgeInsets.symmetric(horizontal: 19),
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: AppColors.border),
+      ),
       child: Row(
         children: [
           // RTL: the start (right) side goes back in time.
@@ -362,7 +463,7 @@ class _DateBar extends StatelessWidget {
                   teamDateLabel(date),
                   key: const Key('team-date-label'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: AppColors.text,
                   ),
@@ -381,15 +482,73 @@ class _DateBar extends StatelessWidget {
   }
 }
 
-class _CountTab extends StatelessWidget {
-  const _CountTab(this.label, this.count);
+/// One of the day's counts; the selected one is the forest tile.
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+    super.key,
+  });
 
   final String label;
   final int? count;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Tab(text: count == null ? label : '$label ($count)');
+    final fg = selected ? AppColors.onPrimary : AppColors.text;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: count == null ? label : '$label ($count)',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.primary : AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side:
+              selected ? BorderSide.none : BorderSide(color: AppColors.border),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 9, 8, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  count?.toString() ?? '—',
+                  textDirection: TextDirection.ltr,
+                  style: AppTheme.latin(
+                    size: 22,
+                    weight: FontWeight.w600,
+                    color: selected ? AppColors.accentOnDark : fg,
+                    height: 1.1,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? AppColors.heroText2 : AppColors.text2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -416,7 +575,7 @@ class _Notice extends StatelessWidget {
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 13, color: AppColors.text),
+              style: TextStyle(fontSize: 13, color: AppColors.text),
             ),
           ),
         ],
@@ -436,12 +595,15 @@ String formatWorkHours(double hours) {
   return m == 0 ? '$h س' : '$h س $m د';
 }
 
-String _where(String? department, String? section) =>
-    [department, section].whereType<String>().where((s) => s.isNotEmpty).join(' · ');
+String _where(String? department, String? section) => [department, section]
+    .whereType<String>()
+    .where((s) => s.isNotEmpty)
+    .join(' · ');
 
 String _time(DateTime? t) => t == null ? '—' : DateFormat('HH:mm').format(t);
 
-String _date(DateTime? d) => d == null ? '—' : DateFormat('yyyy/MM/dd').format(d);
+String _date(DateTime? d) =>
+    d == null ? '—' : DateFormat('yyyy/MM/dd').format(d);
 
 class _Card extends StatelessWidget {
   const _Card({
@@ -481,7 +643,7 @@ class _Card extends StatelessWidget {
                       child: Text(
                         title,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w700,
                           color: AppColors.text,
                         ),
@@ -495,7 +657,7 @@ class _Card extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       line,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         color: AppColors.text3,
                       ),
@@ -553,7 +715,7 @@ class _PresentTile extends StatelessWidget {
       title: row.name,
       lines: [_where(row.department, row.section), times],
       badge: row.stillAtWork
-          ? const _Badge(
+          ? _Badge(
               'في العمل',
               color: AppColors.approved,
               background: AppColors.approvedBg,
@@ -573,7 +735,7 @@ class _AbsentTile extends StatelessWidget {
     return _Card(
       title: member.name,
       lines: [_where(member.department, member.section)],
-      badge: const _Badge(
+      badge: _Badge(
         'غائب',
         color: AppColors.rejected,
         background: AppColors.rejectedBg,
@@ -598,7 +760,7 @@ class _AwayTile extends StatelessWidget {
         '${row.leaveTypeName ?? 'إجازة'} · من ${_date(row.startDate)} إلى ${_date(row.endDate)}',
       ],
       badge: row.isExcuse
-          ? const _Badge(
+          ? _Badge(
               'عذر',
               color: AppColors.pending,
               background: AppColors.pendingBg,
@@ -610,7 +772,7 @@ class _AwayTile extends StatelessWidget {
               onPressed: onReturnToWork,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.primary),
+                side: BorderSide(color: AppColors.primary),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 visualDensity: VisualDensity.compact,
                 // The app theme makes buttons full-width, which a button
@@ -640,12 +802,12 @@ class _FlaggedTile extends StatelessWidget {
             : 'دخل ${_time(row.checkIn)} ولم يسجّل الانصراف',
       ],
       badge: rejected
-          ? const _Badge(
+          ? _Badge(
               'مرفوض',
               color: AppColors.rejected,
               background: AppColors.rejectedBg,
             )
-          : const _Badge(
+          : _Badge(
               'بلا انصراف',
               color: AppColors.pending,
               background: AppColors.pendingBg,

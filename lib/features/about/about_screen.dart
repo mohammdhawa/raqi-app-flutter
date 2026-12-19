@@ -3,202 +3,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/providers/app_info_provider.dart';
-
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/sunaa_building_art.dart';
+import '../../shared/widgets/sunaa_page.dart';
+import '../../shared/widgets/sunaa_ui.dart';
 import '../app_update/domain/app_release.dart';
 import '../app_update/presentation/app_update_providers.dart';
 import '../app_update/presentation/update_required_screen.dart'
     show openDownloadPageOrShowLink;
 
-/// ──────────────────────────────────────────────────────────────────────────────
-/// About Screen — SESSION 8
-/// ──────────────────────────────────────────────────────────────────────────────
+/// من نحن — the company, what the app does, the installed version with an
+/// update check, and the way into the signed-in devices list.
 class AboutScreen extends ConsumerWidget {
   const AboutScreen({super.key});
 
-  // ── Constants ──────────────────────────────────────────────────────────────
-  static const Color _primary = AppColors.primary;
-  static const Color _primary700 = AppColors.primary700;
-  static const Color _accent = AppColors.accent;
-  static const Color _surface = AppColors.surface;
-  static const Color _border = AppColors.border;
-  static const Color _text = AppColors.text;
-  static const Color _text2 = AppColors.text2;
-  static const Color _text3 = AppColors.text3;
-  static const Color _white = AppColors.white;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: _white,
-        body: Column(
-          children: [
-            _buildAppBar(context, ref.watch(appVersionProvider)),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    _buildCompanySection(context),
-                    const SizedBox(height: 22),
-                    _buildInfoTiles(),
-                    const SizedBox(height: 22),
-                    const _UpdateCheckCard(),
-                    const SizedBox(height: 10),
-                    const _DevicesEntry(),
-                    const SizedBox(height: 24),
-                    _buildVersionLegal(ref.watch(appVersionProvider)),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ── App Bar ────────────────────────────────────────────────────────────────
-  Widget _buildAppBar(BuildContext context, String version) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(
-        top: MediaQuery.of(context).padding.top + 8,
-        bottom: 14,
-        left: 16,
-        right: 16,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [_primary, _primary700],
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-        ),
-      ),
-      child: Row(
-        children: [
-          // Back button
-          GestureDetector(
-            onTap: () => Navigator.of(context).maybePop(),
-            child: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: const Icon(Icons.arrow_forward_ios, color: _white, size: 16),
-            ),
-          ),
-          const Spacer(),
-          // Title column
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Text(
-                'من نحن',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: _white,
-                ),
-              ),
-              Text(
-                'الإصدار $version',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w400,
-                  color: _white.withValues(alpha: 0.78),
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          // Invisible spacer to balance back button
-          const SizedBox(width: 36),
-        ],
-      ),
-    );
-  }
-
-  // ── 1. Company Section ─────────────────────────────────────────────────────
-  Widget _buildCompanySection(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 24),
-      child: Column(
-        children: [
-          // Logo
-          Image.asset(
-            'assets/sunaa-lockup.png',
-            width: MediaQuery.of(context).size.width * 0.38,
-          ),
-          const SizedBox(height: 14),
-          // Gold rule
-          Container(width: 40, height: 2, color: _accent),
-          const SizedBox(height: 12),
-          // Company name, as the brand writes it: Arabic | Latin.
-          Text.rich(
-            TextSpan(
-              children: [
-                const TextSpan(
-                  text: 'صُنع للإنشاءات',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: _text,
-                  ),
-                ),
-                const TextSpan(
-                  text: '  |  ',
-                  style: TextStyle(fontSize: 14, color: _accent),
-                ),
-                TextSpan(
-                  text: 'SUNAA CONSTRUCTION',
-                  style: AppTheme.latin(
-                    size: 12,
-                    weight: FontWeight.w600,
-                    color: _text,
-                    letterSpacing: 1,
-                  ),
-                ),
-              ],
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 14),
-          // About the company
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 340),
-            child: Column(
-              children: [
-                for (final paragraph in _aboutCompany)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      paragraph,
-                      textAlign: TextAlign.justify,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w400,
-                        color: _text2,
-                        height: 1.8,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The company profile, as SUNAA supplied it.
-  static const _aboutCompany = [
+  /// The company profile, as SUNAA supplied it. Shown whole in the
+  /// «نبذة عن صُنع» sheet.
+  static const companyProfile = [
     'تُعدّ شركة صُنع للإنشاءات إحدى الشركات التابعة لصرح القابضة، والمتخصصة في '
         'قطاع الإنشاءات والمقاولات وتنفيذ المشاريع الهندسية وأعمال البنية التحتية، '
         'حيث تعمل ضمن رؤية مؤسسية تهدف إلى تطوير القطاع العمراني والمساهمة في بناء '
@@ -211,94 +33,90 @@ class AboutScreen extends ConsumerWidget {
         'الإعمار وتطوير البنية التحتية في مختلف المناطق السورية.',
   ];
 
-  // ── 2. Info Tiles ──────────────────────────────────────────────────────────
-  Widget _buildInfoTiles() {
-    final tiles = [
-      _TileData(Icons.description_outlined, 'إدارة المستندات', 'رقمية وفعّالة'),
-      _TileData(Icons.verified, 'الاعتماد الرسمي', 'بتوقيع رقمي'),
-      _TileData(Icons.shield_outlined, 'أمان البيانات', 'حماية كاملة'),
-    ];
-
-    return Row(
-      children: List.generate(tiles.length * 2 - 1, (i) {
-        if (i.isOdd) return const SizedBox(width: 10);
-        final tile = tiles[i ~/ 2];
-        return Expanded(child: _buildTile(tile));
-      }),
-    );
-  }
-
-  Widget _buildTile(_TileData data) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Icon container
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: _white,
-              borderRadius: BorderRadius.circular(4),
-              border: Border.all(color: _border, width: 1),
-            ),
-            child: Icon(data.icon, size: 20, color: _primary),
-          ),
-          const SizedBox(height: 8),
-          Container(width: 16, height: 2, color: _accent),
-          const SizedBox(height: 6),
-          Text(
-            data.label,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: _text,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            data.subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w400,
-              color: _text2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── 3. Version & Legal ─────────────────────────────────────────────────────
-  Widget _buildVersionLegal(String version) {
-    return Column(
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = ref.watch(appVersionProvider);
+    return SunaaPushedPage(
+      context: 'عن التطبيق',
+      title: 'من نحن',
+      subtitle: 'صُنع للإنشاءات · إحدى شركات صرح القابضة',
       children: [
-        Center(child: Container(width: 24, height: 2, color: _accent)),
-        const SizedBox(height: 12),
-        Text(
-          'الإصدار $version',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w400,
-            color: _text2,
+        const _CompanyHero(),
+        const SunaaSubhead('نبذة عن الشركة', top: 18),
+        SunaaCard(
+          padding: const EdgeInsets.fromLTRB(15, 14, 15, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'تتخصص صُنع في تنفيذ المشاريع الهندسية وأعمال البنية التحتية، '
+                'وتعمل على تطوير البيئة العمرانية في مختلف المناطق السورية.',
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.95,
+                  color: SunaaInk.blurb,
+                ),
+              ),
+              const SizedBox(height: 4),
+              InkWell(
+                key: const Key('about-read-profile'),
+                onTap: () => showCompanyProfileSheet(context),
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'قراءة النبذة كاملة',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_left_rounded,
+                        size: 18,
+                        color: AppColors.primary,
+                        textDirection: TextDirection.ltr,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 4),
-        const Text(
-          'جميع الحقوق محفوظة © 2026 · صُنع للإنشاءات',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w400,
-            color: _text3,
+        const SunaaSubhead('خدمات التطبيق', top: 18),
+        const _Services(),
+        SunaaSubhead(
+          'الإصدار والأجهزة',
+          top: 18,
+          meta: 'الإصدار ${ltr(version)}',
+        ),
+        SunaaCardList(
+          children: [
+            const _UpdateCheckRow(),
+            SunaaRow(
+              key: const Key('about-devices-entry'),
+              leading: const SunaaRowIcon(
+                Icons.smartphone_outlined,
+                tint: SunaaTint.sky,
+              ),
+              title: 'الأجهزة المسجّل دخولها',
+              subtitle: 'إدارة جلسات حسابك',
+              trailing: const SunaaChevron(),
+              onTap: () => context.push('/devices'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Center(
+          child: Text(
+            'جميع الحقوق محفوظة © 2026 · صُنع للإنشاءات',
+            style: TextStyle(fontSize: 10, color: AppColors.text3),
           ),
         ),
       ],
@@ -306,69 +124,115 @@ class AboutScreen extends ConsumerWidget {
   }
 }
 
-// ── Update check ─────────────────────────────────────────────────────────────
-class _UpdateCheckCard extends ConsumerWidget {
-  const _UpdateCheckCard();
+/// Opens the company profile, in the company's own words.
+Future<void> showCompanyProfileSheet(BuildContext context) {
+  return showSunaaSheet<void>(
+    context,
+    builder: (context) => SunaaSheet(
+      key: const Key('company-profile-sheet'),
+      title: 'نبذة عن صُنع',
+      subtitleWidget: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          'SUNAA CONSTRUCTION',
+          textDirection: TextDirection.ltr,
+          style: AppTheme.latin(
+            size: 12,
+            color: AppColors.text2,
+            weight: FontWeight.w500,
+          ),
+        ),
+      ),
+      children: [
+        for (final p in AboutScreen.companyProfile)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              p,
+              style: TextStyle(
+                fontSize: 14,
+                height: 2,
+                color: AppColors.pick(const Color(0xFF496252), const Color(0xFFB1BFB5)),
+              ),
+            ),
+          ),
+      ],
+      actions: [
+        SunaaButton.outline(
+          label: 'إغلاق',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    ),
+  );
+}
+
+class _CompanyHero extends StatelessWidget {
+  const _CompanyHero();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(appUpdateStatusProvider);
-    final checking = async.isLoading;
-    final status = async.valueOrNull;
-
-    final (String label, IconData icon, Color color, AppRelease? release) =
-        switch (status) {
-      AppUpdateRequired(:final release) =>
-        ('يلزم التحديث إلى ${release.latestVersion}', Icons.error_outline,
-            AppColors.rejected, release),
-      AppUpdateAvailable(:final release) =>
-        ('إصدار جديد متاح: ${release.latestVersion}',
-            Icons.system_update_alt_rounded, AppColors.accent, release),
-      _ => ('لديك أحدث إصدار متاح', Icons.check_circle_outline,
-          AppColors.approved, null),
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: AppColors.border),
-      ),
+  Widget build(BuildContext context) {
+    return SunaaArtHero(
+      minHeight: 130,
+      padding: const EdgeInsets.fromLTRB(17, 18, 17, 18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(checking ? Icons.sync : icon, size: 20, color: color),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  checking ? 'جارٍ التحقق من التحديثات…' : label,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.text,
-                  ),
-                ),
-              ),
-            ],
+          const HeroEyebrow('صُنع للإنشاءات'),
+          const SizedBox(height: 8),
+          Text(
+            'SUNAA',
+            textDirection: TextDirection.ltr,
+            style: AppTheme.latin(
+              size: 27,
+              weight: FontWeight.w700,
+              letterSpacing: 4,
+              color: AppColors.textOnDark,
+              height: 1.2,
+            ),
           ),
-          const SizedBox(height: 10),
-          if (release != null && !checking)
-            FilledButton.icon(
-              icon: const Icon(Icons.system_update_alt_rounded, size: 18),
-              label: const Text('تنزيل التحديث'),
-              onPressed: () =>
-                  openDownloadPageOrShowLink(context, release.downloadPageUrl),
-            )
-          else
-            OutlinedButton.icon(
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('التحقق من التحديثات'),
-              onPressed:
-                  checking ? null : () => ref.invalidate(appUpdateStatusProvider),
+          const SizedBox(height: 4),
+          Text(
+            'الإنشاءات والمقاولات',
+            style: TextStyle(fontSize: 13, color: SunaaInk.heroSub),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Services extends StatelessWidget {
+  const _Services();
+
+  @override
+  Widget build(BuildContext context) {
+    const items = [
+      (Icons.description_outlined, 'إدارة المستندات'),
+      (Icons.verified_outlined, 'الاعتماد الرسمي'),
+      (Icons.gpp_good_outlined, 'أمان البيانات'),
+    ];
+    return SunaaCard(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+      child: Row(
+        children: [
+          for (final (icon, label) in items)
+            Expanded(
+              child: Column(
+                children: [
+                  Icon(icon, size: 22, color: AppColors.primary),
+                  const SizedBox(height: 6),
+                  Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.4,
+                      color: AppColors.text,
+                    ),
+                  ),
+                ],
+              ),
             ),
         ],
       ),
@@ -376,44 +240,58 @@ class _UpdateCheckCard extends ConsumerWidget {
   }
 }
 
-// ── Signed-in devices entry ──────────────────────────────────────────────────
-class _DevicesEntry extends StatelessWidget {
-  const _DevicesEntry();
+/// «التحقق من التحديثات»: the server's answer, a re-check on tap, and the
+/// download when a newer build is published.
+class _UpdateCheckRow extends ConsumerWidget {
+  const _UpdateCheckRow();
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: const BorderSide(color: AppColors.border),
-      ),
-      child: ListTile(
-        key: const Key('about-devices-entry'),
-        leading: const Icon(Icons.devices_outlined, color: AppColors.primary),
-        title: const Text(
-          'الأجهزة المسجّل دخولها',
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.text,
-          ),
-        ),
-        subtitle: const Text(
-          'راجع أجهزتك وسجّل الخروج من أي جهاز آخر',
-          style: TextStyle(fontSize: 11, color: AppColors.text3),
-        ),
-        trailing: const Icon(Icons.chevron_left, color: AppColors.text3),
-        onTap: () => context.push('/devices'),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(appUpdateStatusProvider);
+    final checking = async.isLoading;
+    final status = async.valueOrNull;
+
+    final (String subtitle, AppRelease? release, bool required) =
+        switch (status) {
+      AppUpdateRequired(:final release) =>
+        ('يلزم التحديث إلى ${ltr(release.latestVersion)}', release, true),
+      AppUpdateAvailable(:final release) =>
+        ('إصدار جديد متاح: ${ltr(release.latestVersion)}', release, false),
+      _ => ('لديك أحدث إصدار متاح', null, false),
+    };
+
+    final Widget trailing;
+    if (checking) {
+      trailing = const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      );
+    } else if (release != null) {
+      trailing = Icon(
+        Icons.download_rounded,
+        size: 20,
+        color: required ? AppColors.rejected : AppColors.primary,
+      );
+    } else {
+      trailing = Icon(Icons.check_rounded,
+          size: 20, color: AppColors.text2);
+    }
+
+    return SunaaRow(
+      key: const Key('about-update-check'),
+      leading: const SunaaRowIcon(Icons.sync_rounded),
+      title: release != null ? 'تنزيل التحديث' : 'التحقق من التحديثات',
+      subtitle: checking ? 'جارٍ التحقق من التحديثات…' : subtitle,
+      trailing: trailing,
+      onTap: checking
+          ? null
+          : release != null
+              ? () => openDownloadPageOrShowLink(
+                    context,
+                    release.downloadPageUrl,
+                  )
+              : () => ref.invalidate(appUpdateStatusProvider),
     );
   }
-}
-
-// ── Data class for tiles ─────────────────────────────────────────────────────
-class _TileData {
-  final IconData icon;
-  final String label;
-  final String subtitle;
-  const _TileData(this.icon, this.label, this.subtitle);
 }

@@ -84,7 +84,7 @@ class AlraqiDocCard extends StatelessWidget {
                             document.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: AppColors.text,
@@ -95,7 +95,7 @@ class AlraqiDocCard extends StatelessWidget {
                           // Meta row: creator + date
                           Row(
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.person_outline,
                                 size: 13,
                                 color: AppColors.text2,
@@ -106,14 +106,14 @@ class AlraqiDocCard extends StatelessWidget {
                                   document.creator.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
                                     color: AppColors.text2,
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 10),
-                              const Icon(
+                              Icon(
                                 Icons.access_time,
                                 size: 13,
                                 color: AppColors.text2,
@@ -121,7 +121,7 @@ class AlraqiDocCard extends StatelessWidget {
                               const SizedBox(width: 3),
                               Text(
                                 _formatDate(document.createdAt),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
                                   color: AppColors.text2,
                                 ),
@@ -134,7 +134,7 @@ class AlraqiDocCard extends StatelessWidget {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(
+                                Icon(
                                   Icons.outbox_outlined,
                                   size: 12,
                                   color: AppColors.text3,
@@ -142,14 +142,14 @@ class AlraqiDocCard extends StatelessWidget {
                                 const SizedBox(width: 3),
                                 Text(
                                   'صادر: ${document.exportNumber?.toString() ?? '-'}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 10,
                                     color: AppColors.text3,
                                   ),
                                 ),
                                 if (document.importNumber != null) ...[
                                   const SizedBox(width: 10),
-                                  const Icon(
+                                  Icon(
                                     Icons.move_to_inbox_outlined,
                                     size: 12,
                                     color: AppColors.text3,
@@ -157,7 +157,7 @@ class AlraqiDocCard extends StatelessWidget {
                                   const SizedBox(width: 3),
                                   Text(
                                     'وارد: ${document.importNumber}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 10,
                                       color: AppColors.text3,
                                     ),
@@ -173,7 +173,7 @@ class AlraqiDocCard extends StatelessWidget {
                     const SizedBox(width: 8),
 
                     // Chevron — points left (→ inward in RTL)
-                    const Icon(
+                    Icon(
                       Icons.chevron_left,
                       size: 20,
                       color: AppColors.text3,

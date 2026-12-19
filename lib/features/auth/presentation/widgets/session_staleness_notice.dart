@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/auth_controller.dart';
+import '../../../../core/theme/app_colors.dart';
 
 /// Visible warning shown while the app is using a cached profile offline.
 class SessionStalenessNotice extends ConsumerWidget {
@@ -25,19 +26,19 @@ class SessionStalenessNotice extends ConsumerWidget {
       child: Container(
         key: const Key('session-staleness-indicator'),
         width: double.infinity,
-        color: const Color(0xFFFFF3CD),
+        color: AppColors.pendingBg,
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.cloud_off_outlined, size: 18, color: Color(0xFF7A5A00)),
-            SizedBox(width: 8),
+            Icon(Icons.cloud_off_outlined, size: 18, color: AppColors.pendingText),
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
                 message,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Color(0xFF6B4E00),
+                  color: AppColors.pendingText,
                   fontWeight: FontWeight.w600,
                 ),
               ),

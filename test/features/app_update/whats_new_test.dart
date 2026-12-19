@@ -41,7 +41,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(WhatsNewLauncher.prefsKey), 11);
 
-    await tester.tap(find.text('حسناً'));
+    await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('whats-new-sheet')), findsNothing);
   });
@@ -78,7 +78,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await _pump(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حسناً'));
+    await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
 
     SharedPreferences.setMockInitialValues({});
@@ -126,7 +126,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tappable without scrolling first.
-    await tester.tap(find.text('حسناً'));
+    await tester.tap(find.text('متابعة'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('whats-new-sheet')), findsNothing);
   });

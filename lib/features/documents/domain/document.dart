@@ -265,6 +265,37 @@ class Document {
     return nextPendingUsers.any((u) => u.id == user.id);
   }
 
+  /// Whether [userId] is one of the approvers whose decision the document
+  /// waits on now, read from the list payload's `workflows`.
+  ///
+  /// Mirrors the server's `DocumentWorkflowService::getNextPendingUsers`:
+  /// pending managers first (in sequential mode only the lowest pending
+  /// order), then the chief once every manager has acted. The details
+  /// endpoint's `next_pending_users` stays authoritative where loaded.
+  bool awaitsDecisionFrom(int? userId) {
+    if (userId == null || status != DocumentStatus.pending) return false;
+    if (nextPendingUsers.isNotEmpty) {
+      return nextPendingUsers.any((u) => u.id == userId);
+    }
+    final pendingManagers = workflows
+        .where((w) => w.isManager && w.status == WorkflowStepStatus.pending)
+        .toList();
+    if (pendingManagers.isNotEmpty) {
+      if (workflowMode == WorkflowMode.parallel) {
+        return pendingManagers.any((w) => w.userId == userId);
+      }
+      final next =
+          pendingManagers.map((w) => w.order).reduce((a, b) => a < b ? a : b);
+      return pendingManagers.any((w) => w.order == next && w.userId == userId);
+    }
+    for (final w in workflows) {
+      if (w.isChief && w.status == WorkflowStepStatus.pending) {
+        return w.userId == userId;
+      }
+    }
+    return false;
+  }
+
   // ── What `GET /documents/{id}/file` actually serves ─────────────────
   //
   // The endpoint streams `stamped_file_path ?: file_path`, so once a single

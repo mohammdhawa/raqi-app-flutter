@@ -9,6 +9,7 @@
 library;
 
 import 'attendance_record.dart';
+import 'open_attempt.dart';
 
 /// The server's attendance policy for the signed-in employee —
 /// `GET /attendance/context`.
@@ -186,11 +187,16 @@ class AttemptAccepted extends AttendanceAttemptOutcome {
 /// [justifiableAttemptId] is set when the server says the employee may still
 /// justify this attempt (`attempt.can_justify`) — outside the work location
 /// or location unverified, within the submission window.
+///
+/// [openAttempt] is set when nothing was attempted at all: the day already
+/// has an open attempt of this type (`error: attempt_open`) — the employee
+/// justifies it, waits for HR, or withdraws it before trying again.
 class AttemptRefused extends AttendanceAttemptOutcome {
   const AttemptRefused(super.message,
-      {this.justifiableAttemptId, this.justifyDeadline});
+      {this.justifiableAttemptId, this.justifyDeadline, this.openAttempt});
   final int? justifiableAttemptId;
   final DateTime? justifyDeadline;
+  final OpenAttempt? openAttempt;
 }
 
 /// No definite answer — no connection, a timeout, a server error. The
@@ -234,12 +240,17 @@ AttendanceAttemptOutcome classifyAttemptResponse(
   // 403 a user who may not record attendance at all.
   if (status == 200 || status == 422 || status == 426 || status == 403) {
     final justifiable = attempt['can_justify'] == true;
+    final open = body['error'] == 'attempt_open' &&
+            attempt is Map<String, dynamic>
+        ? OpenAttempt.fromJson(attempt)
+        : null;
     return AttemptRefused(
       message ?? 'لم يُسجَّل الحضور.',
       justifiableAttemptId: justifiable ? _int(attempt['id']) : null,
       justifyDeadline: justifiable && attempt['justify_deadline'] is String
           ? DateTime.tryParse(attempt['justify_deadline'] as String)?.toLocal()
           : null,
+      openAttempt: open,
     );
   }
   if (status == 429) {

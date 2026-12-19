@@ -82,11 +82,18 @@ class AttendanceHistoryController extends StateNotifier<AttendanceHistoryState> 
 
   final AttendanceRepository _repo;
 
+  /// The earliest day the API accepts. With no date filter the server
+  /// returns today's rows only, so «كل التواريخ» has to ask from here.
+  static final allDatesFrom = DateTime(2000);
+
+  DateTime? get _queryFrom =>
+      state.from ?? (state.to == null ? allDatesFrom : null);
+
   Future<void> refresh() async {
     state = state.copyWith(isRefreshing: true, clearError: true);
     try {
       final page = await _repo.myRecords(
-        from: state.from,
+        from: _queryFrom,
         to: state.to,
         rejected: state.rejectedOnly ? true : null,
         page: 1,
@@ -115,7 +122,7 @@ class AttendanceHistoryController extends StateNotifier<AttendanceHistoryState> 
     state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final page = await _repo.myRecords(
-        from: state.from,
+        from: _queryFrom,
         to: state.to,
         rejected: state.rejectedOnly ? true : null,
         page: state.currentPage + 1,
