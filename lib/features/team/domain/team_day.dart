@@ -2,7 +2,8 @@
 /// who is missing, who is on leave. Built from `GET /attendance/report` and
 /// `GET /attendance/absent-today` for the same date; the backend scopes both
 /// to the viewer's reach: admins, HR and the General Manager see everyone,
-/// other managers the unit they run and every unit below it.
+/// other managers the unit they run and every unit below it, plus any unit an
+/// administrator granted them tracking over (view only: see `canManage`).
 class TeamDay {
   const TeamDay({
     required this.date,
@@ -54,6 +55,7 @@ class TeamMember {
     required this.name,
     this.department,
     this.section,
+    this.canManage = true,
   });
 
   final int id;
@@ -61,11 +63,15 @@ class TeamMember {
   final String? department;
   final String? section;
 
+  /// See [TeamAttendanceRow.canManage].
+  final bool canManage;
+
   factory TeamMember.fromJson(Map<String, dynamic> json) => TeamMember(
         id: _int(json['id']),
         name: json['name']?.toString() ?? '',
         department: _name(json['department']),
         section: _name(json['section']),
+        canManage: _canManage(json),
       );
 }
 
@@ -81,6 +87,7 @@ class TeamAttendanceRow {
     this.checkOut,
     this.workHours,
     this.rejectionReason,
+    this.canManage = true,
   });
 
   final int userId;
@@ -96,6 +103,11 @@ class TeamAttendanceRow {
   /// Hours worked (checked-out rows only), e.g. 8.5.
   final double? workHours;
   final String? rejectionReason;
+
+  /// Whether the viewer may act on this person, or only watch them through a
+  /// unit an administrator granted them tracking over. The server refuses
+  /// excuses, corrections and returns to work outside the viewer's own team.
+  final bool canManage;
 
   bool get stillAtWork => status == 'checked_in';
 
@@ -117,6 +129,7 @@ class TeamAttendanceRow {
       rejectionReason: rejection is Map
           ? (rejection['reason_label'] ?? rejection['reason'])?.toString()
           : null,
+      canManage: _canManage(json),
     );
   }
 }
@@ -134,6 +147,7 @@ class TeamLeaveRow {
     this.startDate,
     this.endDate,
     this.approvedBy,
+    this.canManage = true,
   });
 
   final int leaveRequestId;
@@ -150,6 +164,9 @@ class TeamLeaveRow {
   final DateTime? endDate;
   final String? approvedBy;
 
+  /// See [TeamAttendanceRow.canManage].
+  final bool canManage;
+
   factory TeamLeaveRow.fromJson(Map<String, dynamic> json) => TeamLeaveRow(
         leaveRequestId: _int(json['leave_request_id']),
         userId: _int(json['user_id']),
@@ -161,6 +178,7 @@ class TeamLeaveRow {
         startDate: _date(json['start_date']),
         endDate: _date(json['end_date']),
         approvedBy: json['approved_by']?.toString(),
+        canManage: _canManage(json),
       );
 }
 
@@ -184,6 +202,10 @@ class ReturnToWorkResult {
         daysReturned: _int(json['days_returned']),
       );
 }
+
+/// `can_manage` from the server; a backend that predates the flag sends none,
+/// and every row it lists is the viewer's own team.
+bool _canManage(Map<String, dynamic> json) => json['can_manage'] != false;
 
 int _int(Object? v) => v is int ? v : int.tryParse('${v ?? ''}') ?? 0;
 

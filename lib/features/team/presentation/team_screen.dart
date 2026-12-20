@@ -319,9 +319,13 @@ class _TeamScreenState extends ConsumerState<TeamScreen>
                                 _matches(r.name, r.department, r.section))
                             .map((r) => _AwayTile(
                                   row: r,
-                                  onReturnToWork: canReturn && !r.isExcuse
-                                      ? () => _returnToWork(r)
-                                      : null,
+                                  // Not on someone seen only through a
+                                  // unit granted for tracking: the server
+                                  // would refuse it.
+                                  onReturnToWork:
+                                      canReturn && !r.isExcuse && r.canManage
+                                          ? () => _returnToWork(r)
+                                          : null,
                                 ))
                             .toList(),
                         empty: 'لا أحد في إجازة.',

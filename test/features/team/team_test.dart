@@ -276,13 +276,50 @@ void main() {
     );
   });
 
+  group('can_manage', () {
+    test('is read from every row shape', () {
+      expect(
+        TeamAttendanceRow.fromJson(
+            {..._row(1, 'Ali', 'checked_in'), 'can_manage': false}).canManage,
+        isFalse,
+      );
+      expect(
+        TeamLeaveRow.fromJson({..._leave(7, 'Lina'), 'can_manage': false})
+            .canManage,
+        isFalse,
+      );
+      expect(
+        TeamMember.fromJson({'id': 3, 'name': 'Khaled', 'can_manage': false})
+            .canManage,
+        isFalse,
+      );
+      expect(
+        TeamMember.fromJson({'id': 3, 'name': 'Khaled', 'can_manage': true})
+            .canManage,
+        isTrue,
+      );
+    });
+
+    test('defaults to manageable when an older backend sends none', () {
+      expect(TeamAttendanceRow.fromJson(_row(1, 'Ali', 'checked_in')).canManage,
+          isTrue);
+      expect(TeamLeaveRow.fromJson(_leave(7, 'Lina')).canManage, isTrue);
+      expect(
+          TeamMember.fromJson({'id': 3, 'name': 'Khaled'}).canManage, isTrue);
+    });
+  });
+
   group('TeamScreen', () {
-    Future<void> pump(WidgetTester tester, {required User user}) async {
+    Future<void> pump(
+      WidgetTester tester, {
+      required User user,
+      TeamDay Function()? day,
+    }) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             currentUserProvider.overrideWithValue(user),
-            teamDayProvider.overrideWith((ref, date) async => _day()),
+            teamDayProvider.overrideWith((ref, date) async => (day ?? _day)()),
           ],
           // The real theme: its full-width button default once broke a row.
           child: MaterialApp(theme: AppTheme.light(), home: const TeamScreen()),
@@ -352,6 +389,40 @@ void main() {
 
       expect(find.text('Lina'), findsOneWidget);
       expect(find.text('عاد للعمل'), findsNothing);
+    });
+
+    testWidgets('hides back-to-work on someone the viewer only tracks',
+        (tester) async {
+      await pump(
+        tester,
+        user: hr,
+        day: () => TeamDay(
+          date: DateTime(2026, 11, 12),
+          workingDay: true,
+          onLeave: [
+            TeamLeaveRow.fromJson(_leave(7, 'Lina')),
+            TeamLeaveRow.fromJson({..._leave(9, 'Huda'), 'can_manage': false}),
+          ],
+        ),
+      );
+      await tester.tap(find.byKey(const Key('team-stat-2')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Huda'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('away-9')),
+          matching: find.text('عاد للعمل'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('away-7')),
+          matching: find.text('عاد للعمل'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('search narrows the list', (tester) async {
